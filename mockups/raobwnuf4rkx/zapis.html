@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Запись на тренировку — Примат, школа воркаута</title>
+  <meta name="description" content="Запись на тренировку в школу воркаута «Примат», Саратов.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="badge">Макет</div>
+  <header class="header">
+    <div class="wrap">
+      <a class="logo" href="index.html" aria-label="Примат — на главную">При<span>мат</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+      <nav class="nav" id="nav" aria-label="Основное меню">
+        <button class="nav-close" type="button" aria-label="Закрыть меню">×</button>
+        <a href="index.html">Главная</a>
+        <a href="zapis.html" aria-current="page">Записаться</a>
+      </nav>
+    </div>
+  </header>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <main>
+    <section class="section">
+      <div class="wrap form-grid">
+        <div class="reveal">
+          <span class="num">Запись</span>
+          <h2>Записаться на тренировку</h2>
+          <p class="lead">Заполните все поля. Школа перезвонит и подтвердит время.</p>
+          <form class="form" method="get" action="spasibo.html">
+            <div class="field">
+              <label for="f-service">Тренировка</label>
+              <select id="f-service" required>
+                <option value="">Выберите тренировку</option>
+                <option>[вставить список услуг]</option>
+              </select>
+              <small>Список тренировок: <span class="ph">[вставить список услуг]</span></small>
+            </div>
+            <div class="field">
+              <label for="f-date">Дата</label>
+              <input id="f-date" type="date" required>
+            </div>
+            <div class="field">
+              <label for="f-name">Имя</label>
+              <input id="f-name" type="text" autocomplete="name" required>
+            </div>
+            <div class="field">
+              <label for="f-phone">Телефон</label>
+              <input id="f-phone" type="tel" autocomplete="tel" inputmode="tel" required pattern="(\D*\d){10,}\D*" title="Номер телефона: не меньше 10 цифр">
+              <small>Не меньше 10 цифр</small>
+            </div>
+            <button class="btn btn-lime" type="submit">Отправить заявку</button>
+            <p class="note">Заявка нигде не сохраняется и никуда не отправляется.</p>
+          </form>
+        </div>
+        <div class="where-card reveal" id="kontakty">
+          <p class="addr">улица им. Чернышевского Н.Г., 88а</p>
+          <p>Телефон: <span class="ph">[вставить телефон]</span></p>
+          <p>Часы работы: <span class="ph">[вставить часы работы]</span></p>
+          <p><a class="btn" href="https://2gis.ru/firm/70000001027944033" target="_blank" rel="noopener noreferrer">Открыть на карте</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="logo" href="index.html">При<span>мат</span></a>
+          <p>Школа воркаута, Саратов<br>улица им. Чернышевского Н.Г., 88а</p>
+          <p>Телефон: <span class="ph">[вставить телефон]</span><br>Часы работы: <span class="ph">[вставить часы работы]</span></p>
+        </div>
+        <div>
+          <h3>Страницы</h3>
+          <ul>
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="zapis.html">Записаться</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Карта</h3>
+          <ul>
+            <li><a href="https://2gis.ru/firm/70000001027944033" target="_blank" rel="noopener noreferrer">Открыть на карте 2ГИС</a></li>
+          </ul>
+        </div>
+      </div>
+      <small>Адрес по данным 2ГИС (© 2ГИС).</small>
+    </div>
+  </footer>
+  <script src="site.js" defer></script>
+</body>
+</html>
