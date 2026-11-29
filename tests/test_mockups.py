@@ -49,6 +49,8 @@ def test_prompt_template():
             "mode": "создание визитки", "channels": []}
     out, warnings = build_make_prompt(snap)
     assert warnings == [] and "Шина {{name}} $1" in out and "mockups/abc/" in out
+    # публикация на Render и ссылка первой строкой отчёта, без «claude»
+    assert "Publish Directory: `mockups/abc`" in out and ".onrender.com" in out and "первой строкой отчёта" in out
     assert not re.search(r"\{\{(slug|mode|data_json|niche_hints|channels|osm_link)\}\}", out)
     _, warnings = build_make_prompt(snap | {"niche_id": "nope"})
     assert "prompts/niches/nope.md" in warnings[0]
