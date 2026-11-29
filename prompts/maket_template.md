@@ -51,14 +51,14 @@
 ## 4. Публикация на Render
 
 - На Render создаётся **ровно один** сайт — сам макет. Других сервисов (отчёт, итог, предпросмотр) не создавать. Если сайт для папки `mockups/{{slug}}` уже есть — второй не создавать, взять его адрес.
-- Создать **Static Site** через коннектор Render (workspace `tea-dblg19gu01pc73a47btg`). Если коннектора нет — через Render API (`POST https://api.render.com/v1/services`, тип `static_site`, `ownerId` = `tea-dblg19gu01pc73a47btg`; ключ в среде подставляется сам). Настройки:
+- Создать **Static Site** через коннектор Render (workspace `tea-dblg19gu01pc73a47btg`). Настройки:
   - репозиторий `https://github.com/8hwbn2nfvy-dotcom/klienty`, ветка `main`, Auto-Deploy включён;
   - Build Command: `echo static`;
   - Publish Directory: `mockups/{{slug}}`.
 - Имя сервиса: `maket-` + короткое имя компании латиницей (только `a-z`, `0-9` и `-`, до 30 символов), например `maket-koleso`. Если имя занято — добавить город или цифру.
 - В имени и адресе нет слов `claude` и `клод` ни в каком виде.
 - Дождаться, пока сборка станет **Live**, и проверить запросами: главная (`https://<имя>.onrender.com/`), каждая страница из `mockup.json`, `spasibo.html`, `style.css` и `site.js` отвечают кодом 200 и это именно этот макет.
-- Если не работают ни коннектор, ни API — сайт не создавать наугад. В отчёте дать владельцу шаги: https://dashboard.render.com → **+ New** → **Static Site** → репозиторий **klienty** → **Branch** `main` → **Build Command** `echo static` → **Publish Directory** `mockups/{{slug}}` → **Deploy Static Site**, и пометить ссылку 🟡.
+- Если коннектора Render в сессии нет — сайт не создавать наугад и Render API не использовать. В отчёте дать владельцу шаги: https://dashboard.render.com → **+ New** → **Static Site** → репозиторий **klienty** → **Branch** `main` → **Build Command** `echo static` → **Publish Directory** `mockups/{{slug}}` → **Deploy Static Site**, и пометить ссылку 🟡.
 
 ## 5. Вёрстка
 
