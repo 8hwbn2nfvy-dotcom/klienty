@@ -50,8 +50,19 @@ def test_prompt_template():
     out, warnings = build_make_prompt(snap)
     assert warnings == [] and "Шина {{name}} $1" in out and "mockups/abc/" in out
     # публикация на Render и ссылка первой строкой отчёта, без «claude»
-    assert "Publish Directory: `mockups/abc`" in out and ".onrender.com" in out and "первой строкой отчёта" in out
-    assert "полноценный макет" in out and "Не годятся" in out
+    assert "Publish Directory: `mockups/abc`" in out and ".onrender.com" in out
+    # правила владельца для макета: каждое должно быть в промте
+    for rule in ("подключи его к сессии и склонируй", "Коммит сразу в ветку `main`, без других веток",
+                 "Ничего не создавать вне папки `mockups/abc/`", "**ровно один** сайт — сам макет",
+                 "`maket-` + короткое имя компании латиницей", "Если имя занято — добавить город или цифру",
+                 "нет слов `claude` и `клод`", "Auto-Deploy включён", "Build Command: `echo static`",
+                 "`style.css` и `site.js` отвечают кодом 200",
+                 "**нет атрибута `name`**", 'method="get"', 'action="spasibo.html"', "`required` у всех полей",
+                 "**не считается страницей сайта**", "а не на `tel:`", "«Скопировать телефон» скрыта",
+                 "ширина документа равна ширине окна", "спрятанной мобильной панелью меню",
+                 "наклонными или бегущими полосами", "**Первая строка отчёта — ссылка на полноценный макет**",
+                 "https://<имя>.onrender.com/", "«дай итог» или «дай ссылку»", "с отметкой «открывается»"):
+        assert rule in out, rule
     assert not re.search(r"\{\{(slug|mode|data_json|niche_hints|channels|osm_link)\}\}", out)
     _, warnings = build_make_prompt(snap | {"niche_id": "nope"})
     assert "prompts/niches/nope.md" in warnings[0]
