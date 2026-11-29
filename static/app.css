@@ -416,6 +416,39 @@ span.tile.skel { display: block; cursor: default; animation: shimmer 1.3s linear
 .row-contacts a.find-site { color: var(--warn); font-weight: 600; }
 @media (max-width: 420px) { .site-row { flex-direction: column; } }
 
+/* ---------- кнопки связи и отметки ---------- */
+.cbtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.cbtn { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 8px 12px; border-radius: 12px;
+  text-decoration: none; color: var(--btn-text); background: var(--btn-bg); box-shadow: inset 0 -4px 0 var(--btn-edge); min-width: 0; }
+.cbtn span { font-weight: 700; font-size: 16px; }
+.cbtn small { font-size: 12px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbtn.whatsapp { background: #1F8F4E; box-shadow: inset 0 -4px 0 #156B3A; color: #fff; }
+.cbtn.telegram { background: #2A86C7; box-shadow: inset 0 -4px 0 #1D6699; color: #fff; }
+.cbtn.instagram { background: #B0306E; box-shadow: inset 0 -4px 0 #852352; color: #fff; }
+.cbtn.vk { background: #2D63A8; box-shadow: inset 0 -4px 0 #224B80; color: #fff; }
+.cbtn.site, .cbtn.extra { background: var(--ghost-bg); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line), inset 0 -4px 0 var(--red); }
+.cbtn:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.contact-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface); margin: 8px 0 0; }
+.clog-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
+.clog-item { padding: 10px 12px; border-radius: 12px; background: var(--surface); border-left: 4px solid var(--line); }
+.clog-item.a-yes { border-left-color: var(--ok); }
+.clog-item.a-no { border-left-color: var(--err); }
+.clog-item.a-wait { border-left-color: var(--warn); }
+.clog-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.clog-btns button, .clog-chips button { min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; cursor: pointer; font: 600 14px/1 inherit; font-family: inherit;
+  background: var(--ghost-bg); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line); }
+.clog-btns button:disabled { background: var(--btn-bg); color: var(--btn-text); box-shadow: none; cursor: default; }
+.clog-btns .clog-del { margin-left: auto; color: var(--muted); font-size: 18px; }
+.clog-manual summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 32px; }
+.clog-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.row-contacts .muted { margin-left: 4px; font-size: 13px; }
+.channel-stats { margin: 14px 0 4px; padding: 12px; border-radius: 14px; background: var(--surface); overflow-x: auto; }
+.channel-stats h2 { margin-bottom: 8px; }
+.channel-stats table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.channel-stats th, .channel-stats td { padding: 6px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.channel-stats th:first-child, .channel-stats td:first-child { text-align: left; }
+.channel-stats th { color: var(--muted); font-weight: 600; }
+
 /* ---------- история ---------- */
 .history { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
 .hist { padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); animation: rise .28s ease both; }

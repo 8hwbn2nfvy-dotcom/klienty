@@ -150,7 +150,7 @@ def test_interrupted_jobs_marked_on_restart(client):
 def test_migrations_are_recorded(client):
     from app.db import fetch_all
     names = [r["name"] for r in fetch_all("SELECT name FROM schema_migrations")]
-    assert names == ["001_init.sql", "002_multi_niche_city.sql", "003_cancel_history_freshness.sql", "004_refresh_map_cache.sql", "005_2gis.sql", "006_contacts_known.sql", "007_website_manual.sql"]
+    assert names == ["001_init.sql", "002_multi_niche_city.sql", "003_cancel_history_freshness.sql", "004_refresh_map_cache.sql", "005_2gis.sql", "006_contacts_known.sql", "007_website_manual.sql", "008_contact_log.sql"]
     from app.migrate import migrate
     assert migrate() == []
 
@@ -379,3 +379,30 @@ def test_manual_website_and_breakdown(client, fake_server):
     # «сайта нет» — адрес убран, снова визитка
     r = client.post(f"/api/places/{ashot['id']}/website", json={"url": ""}).json()
     assert r["place"]["category"] == "card" and r["place"]["website_manual"] == ""
+
+
+def test_contact_log_and_channel_stats(client):
+    login(client)
+    wait_job(client, client.post("/api/search").json()["job_id"])
+    places = client.get("/api/places").json()["places"]
+    a, b = places[0]["id"], places[1]["id"]
+    assert client.post(f"/api/places/{a}/contact-log", json={"channel": "pigeon"}).status_code == 400
+    r = client.post(f"/api/places/{a}/contact-log", json={"channel": "whatsapp"}).json()
+    assert r["status_changed"] is True and r["status"] == "contacted" and r["contact_log"][0]["answered"] is None
+    e1 = r["contact_log"][0]["id"]
+    r = client.post(f"/api/places/{a}/contact-log", json={"channel": "call"}).json()
+    assert r["status_changed"] is False and len(r["contact_log"]) == 2  # этап уже «жду ответа» — не трогаем
+    e2 = r["contact_log"][0]["id"]
+    client.post(f"/api/contact-log/{e1}/answer", json={"answered": True})
+    client.post(f"/api/contact-log/{e2}/answer", json={"answered": False})
+    r = client.post(f"/api/places/{b}/contact-log", json={"channel": "whatsapp"}).json()
+    client.post(f"/api/contact-log/{r['contact_log'][0]['id']}/answer", json={"answered": False})
+    card = client.get(f"/api/places/{a}").json()
+    assert [e["channel"] for e in card["contact_log"]] == ["call", "whatsapp"]
+    stats = {c["channel"]: c for c in client.get("/api/contact-log/stats").json()["channels"]}
+    assert stats["whatsapp"]["total"] == 2 and stats["whatsapp"]["answered"] == 1 and stats["whatsapp"]["rate"] == 50
+    assert stats["call"]["rate"] == 0
+    assert client.delete(f"/api/contact-log/{e2}").status_code == 200
+    assert client.delete(f"/api/contact-log/{e2}").status_code == 404
+    assert "call" not in {c["channel"] for c in client.get("/api/contact-log/stats").json()["channels"]}
+    assert client.post(f"/api/contact-log/{e1}/answer", json={"answered": None}).json()["contact_log"][0]["answered"] is None

@@ -72,3 +72,17 @@ def test_niche_catalog_is_consistent():
         assert {"site", "card", "upgrade", "manual"} <= set(n.offer)
         for f in n.osm_filters:  # каждый фильтр — набор условий в квадратных скобках
             assert re.fullmatch(r'(\["[a-z:_]+"(=|~)"[^"]+"(,i)?\]|\["[a-z:_]+"\])+', f), f
+
+
+def test_all_osm_contacts_are_taken():
+    phones, website, channels = contacts.parse({
+        "phone": "+7 (8442) 11-22-33", "contact:phone:2": "8 900 111-22-33", "phone:mobile": "+79002223344",
+        "fax": "+7 8442 00-00-00", "contact:whatsapp": "yes", "contact:telegram": "+7 900 111 22 33",
+        "contact:instagram": "@shina_vlg", "contact:viber": "89005556677", "website": "https://shina34.ru"})
+    assert phones == ["+7 844 211-22-33", "+7 900 111-22-33", "+7 900 222-33-44"]  # факс не телефон
+    by = {c["label"]: c["url"] for c in channels}
+    assert by["WhatsApp"] == "https://wa.me/78442112233"  # «yes» — на основной номер
+    assert by["Telegram"] == "https://t.me/+79001112233"
+    assert by["Instagram"] == "https://instagram.com/shina_vlg"
+    assert by["Viber"] == "viber://chat?number=%2B79005556677"
+    assert website == "https://shina34.ru"

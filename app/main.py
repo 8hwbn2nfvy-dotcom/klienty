@@ -35,6 +35,9 @@ STATUSES = {"new": "Новое", "work": "Взято в работу", "contacte
 # этапы после «беру в работу» — страница «В работе»; порядок = порядок кнопок
 PIPELINE = ["work", "contacted", "no_answer", "agreed", "done", "refused"]
 CLOSED = ["done", "refused"]  # завершённые: на «В работе» скрыты, пока их не выбрать
+# каналы для отметок контакта; порядок = порядок кнопок
+CONTACT_CHANNELS = {"call": "Звонок", "whatsapp": "WhatsApp", "telegram": "Telegram", "instagram": "Instagram",
+                    "vk": "ВКонтакте", "site": "Сайт", "email": "Почта", "other": "Другое"}
 
 
 class DbState:
@@ -205,7 +208,7 @@ def _catalog_payload() -> dict:
                      "reason": "" if s.available else s.unavailable_reason, "checkable": s.checkable}
                     for s in SOURCES],
         "categories": CATEGORIES,
-        "statuses": STATUSES, "pipeline": PIPELINE, "closed": CLOSED,
+        "statuses": STATUSES, "pipeline": PIPELINE, "closed": CLOSED, "contact_channels": CONTACT_CHANNELS,
     }
 
 
@@ -353,6 +356,7 @@ def _place_brief(r: dict) -> dict:
     return {"id": r["id"], "name": r["name"], "category": r["category"], "score": r["score"],
             "status": r["status"], "street": r["street"], "housenumber": r["housenumber"],
             "phone": (r["phones"] or [""])[0], "links": [{"label": c["label"], "url": c["url"]} for c in links],
+            "more_phones": max(len(r["phones"] or []) - 1, 0),
             "no_site_on_map": not r["website"] and r["category"] in ("site", "card"),
             "find_site_url": "https://yandex.ru/search/?text=" + quote(f"{r['name']} {_titles([r['city']], catalog.city)} сайт"),
             "stale": is_stale(r),
@@ -394,7 +398,13 @@ def place_card(place_id: int, request: Request):
     r = fetch_one("SELECT * FROM places WHERE id = %s", (place_id,))
     if not r:
         raise HTTPException(404, "Такой записи нет (возможно, её удалили).")
-    return _card(r)
+    return _card(r) | {"contact_log": _contact_log(place_id)}
+
+
+def _contact_log(place_id: int) -> list[dict]:
+    rows = fetch_all("SELECT * FROM contact_log WHERE place_id = %s ORDER BY contacted_at DESC, id DESC", (place_id,))
+    return [{"id": r["id"], "channel": r["channel"], "answered": r["answered"],
+             "contacted_at": r["contacted_at"].isoformat()} for r in rows]
 
 
 def _card(r: dict) -> dict:
@@ -448,6 +458,78 @@ def _save_manual_site(place_id: int, url: str, check: dict | None) -> dict:
         category, total, parts = scoring.score(row)
         return c.execute("""UPDATE places SET category = %s, score = %s, score_parts = %s WHERE id = %s
                             RETURNING *""", (category, total, Jsonb(parts), place_id)).fetchone()
+
+
+class ContactBody(BaseModel):
+    channel: str
+
+
+@app.post("/api/places/{place_id}/contact-log")
+def add_contact(place_id: int, body: ContactBody, request: Request):
+    """Отметка «связался через канал». Новое или только что взятое заведение переходит в «Жду ответа»."""
+    auth.require(request)
+    ensure_db()
+    if body.channel not in CONTACT_CHANNELS:
+        raise HTTPException(400, "Неизвестный канал.")
+    r = fetch_one("SELECT status FROM places WHERE id = %s", (place_id,))
+    if not r:
+        raise HTTPException(404, "Такой записи нет.")
+    moved = r["status"] in ("new", "work")
+    with connect() as c:
+        c.execute("INSERT INTO contact_log(place_id, channel) VALUES (%s, %s)", (place_id, body.channel))
+        if moved:
+            c.execute("UPDATE places SET status = 'contacted', status_at = now() WHERE id = %s", (place_id,))
+    return {"contact_log": _contact_log(place_id), "status": "contacted" if moved else r["status"],
+            "status_changed": moved}
+
+
+class AnswerBody(BaseModel):
+    answered: bool | None
+
+
+@app.post("/api/contact-log/{entry_id}/answer")
+def set_answer(entry_id: int, body: AnswerBody, request: Request):
+    """Ответили (true), не ответили (false) или снова «ждём» (null)."""
+    auth.require(request)
+    ensure_db()
+    row = fetch_one("""UPDATE contact_log SET answered = %s::boolean, answered_at = CASE WHEN %s::boolean IS NULL THEN NULL ELSE now() END
+                       WHERE id = %s RETURNING place_id""", (body.answered, body.answered, entry_id))
+    if not row:
+        raise HTTPException(404, "Такой отметки нет.")
+    return {"contact_log": _contact_log(row["place_id"])}
+
+
+@app.delete("/api/contact-log/{entry_id}")
+def delete_contact(entry_id: int, request: Request):
+    auth.require(request)
+    ensure_db()
+    row = fetch_one("DELETE FROM contact_log WHERE id = %s RETURNING place_id", (entry_id,))
+    if not row:
+        raise HTTPException(404, "Такой отметки нет — возможно, уже удалена.")
+    return {"contact_log": _contact_log(row["place_id"])}
+
+
+@app.get("/api/contact-log/stats")
+def contact_stats(request: Request):
+    """Какой канал работает: сколько раз связывался, сколько ответили, процент ответа."""
+    auth.require(request)
+    ensure_db()
+    rows = fetch_all("""SELECT channel, count(*) AS total, count(*) FILTER (WHERE answered) AS answered,
+                               count(*) FILTER (WHERE answered = false) AS no_answer,
+                               count(*) FILTER (WHERE answered IS NULL) AS waiting
+                        FROM contact_log GROUP BY channel""")
+    by = {r["channel"]: r for r in rows}
+    out = []
+    for ch, title in CONTACT_CHANNELS.items():
+        r = by.get(ch)
+        if not r:
+            continue
+        decided = r["answered"] + r["no_answer"]
+        out.append({"channel": ch, "title": title, "total": r["total"], "answered": r["answered"],
+                    "no_answer": r["no_answer"], "waiting": r["waiting"],
+                    "rate": round(100 * r["answered"] / decided) if decided else None})
+    out.sort(key=lambda x: (x["rate"] is None, -(x["rate"] or 0), -x["total"]))
+    return {"channels": out}
 
 
 class StatusBody(BaseModel):

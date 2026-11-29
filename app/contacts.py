@@ -7,31 +7,24 @@ from __future__ import annotations
 import re
 from urllib.parse import urlsplit
 
+# Каналы по имени тега (без приставки contact: и хвоста вроде :2): (kind, label, шаблон ссылки для имени).
 # kind: social / messenger / booking. label — как показать владельцу.
-_CHANNEL_TAGS: dict[str, tuple[str, str, str]] = {
-    # тег: (kind, label, шаблон ссылки для короткого имени)
-    "contact:vk": ("social", "VK", "https://vk.com/{}"),
-    "vk": ("social", "VK", "https://vk.com/{}"),
-    "contact:ok": ("social", "Одноклассники", "https://ok.ru/{}"),
-    "contact:odnoklassniki": ("social", "Одноклассники", "https://ok.ru/{}"),
-    "contact:instagram": ("social", "Instagram", "https://instagram.com/{}"),
+_CHANNELS: dict[str, tuple[str, str, str]] = {
+    "vk": ("social", "VK", "https://vk.com/{}"), "vkontakte": ("social", "VK", "https://vk.com/{}"),
+    "ok": ("social", "Одноклассники", "https://ok.ru/{}"), "odnoklassniki": ("social", "Одноклассники", "https://ok.ru/{}"),
     "instagram": ("social", "Instagram", "https://instagram.com/{}"),
-    "contact:facebook": ("social", "Facebook", "https://facebook.com/{}"),
     "facebook": ("social", "Facebook", "https://facebook.com/{}"),
-    "contact:youtube": ("social", "YouTube", "https://youtube.com/{}"),
-    "contact:tiktok": ("social", "TikTok", "https://tiktok.com/@{}"),
-    "contact:telegram": ("messenger", "Telegram", "https://t.me/{}"),
+    "youtube": ("social", "YouTube", "https://youtube.com/{}"), "rutube": ("social", "Rutube", ""),
+    "tiktok": ("social", "TikTok", "https://tiktok.com/@{}"),
     "telegram": ("messenger", "Telegram", "https://t.me/{}"),
-    "contact:whatsapp": ("messenger", "WhatsApp", "https://wa.me/{}"),
     "whatsapp": ("messenger", "WhatsApp", "https://wa.me/{}"),
-    "contact:viber": ("messenger", "Viber", ""),
-    "viber": ("messenger", "Viber", ""),
-    "contact:max": ("messenger", "MAX", ""),
+    "viber": ("messenger", "Viber", ""), "max": ("messenger", "MAX", ""),
     "booking": ("booking", "Онлайн-запись", ""),
-    "website:booking": ("booking", "Онлайн-запись", ""),
-    "contact:booking": ("booking", "Онлайн-запись", ""),
-    "reservation:website": ("booking", "Онлайн-запись", ""),
 }
+_BOOKING_KEYS = ("website:booking", "contact:booking", "reservation:website", "booking:website")
+_PHONE_KEY = re.compile(r"^(contact:)?(phone|mobile)(:[\w]+)*$")
+_CHANNEL_KEY = re.compile(r"^(contact:)?([a-z]+)(:[\w]+)?$")
+_WEBSITE_KEY = re.compile(r"^(contact:)?(website|url)(:\d+)?$")
 
 # Домены, которые в теге website означают соцсеть, мессенджер или сервис записи, а не свой сайт.
 _DOMAIN_CHANNELS: list[tuple[str, str, str]] = [
@@ -85,28 +78,69 @@ def normalize_phone(value: str) -> str:
     return value.strip()
 
 
+def _digits_ru(value: str) -> str:
+    """Номер для ссылок мессенджеров: только цифры, российские 8… → 7…"""
+    d = re.sub(r"\D", "", value)
+    return "7" + d[1:] if len(d) == 11 and d[0] == "8" else d
+
+
+def _messenger_url(name: str, value: str) -> str:
+    """WhatsApp, Telegram, Viber: номером или именем — рабочая ссылка."""
+    v = value.strip()
+    if v.startswith(("http://", "https://", "viber://", "tg://")):
+        return v
+    is_number = len(re.sub(r"\D", "", v)) >= 10 and not re.search(r"[a-zA-Z_]", v)
+    if name == "whatsapp":
+        return "https://wa.me/" + _digits_ru(v) if is_number else _as_url(v, "https://wa.me/{}")
+    if name == "telegram":
+        return "https://t.me/+" + _digits_ru(v) if is_number else _as_url(v, "https://t.me/{}")
+    if name == "viber" and is_number:
+        return "viber://chat?number=%2B" + _digits_ru(v)
+    return _as_url(v, "")
+
+
 def parse(tags: dict[str, str]) -> tuple[list[str], str, list[dict]]:
-    """Возвращает (телефоны, свой сайт или "", каналы)."""
+    """Возвращает (все телефоны, свой сайт или "", все каналы).
+
+    Берутся все теги карты, где бывают контакты: phone, contact:phone, phone:mobile, contact:phone:2,
+    mobile, contact:whatsapp (номером, именем или «yes» — тогда это первый телефон) и так далее."""
     phones: list[str] = []
-    for key in ("phone", "contact:phone", "contact:mobile", "mobile", "phone:mobile"):
-        for p in _split(tags.get(key, "")):
-            n = normalize_phone(p)
-            if n not in phones:
-                phones.append(n)
+    for key in sorted(tags, key=lambda k: (k != "phone", k)):  # основной телефон первым
+        if _PHONE_KEY.match(key) and "fax" not in key:
+            for p in _split(tags[key]):
+                n = normalize_phone(p)
+                if n not in phones:
+                    phones.append(n)
 
     channels: list[dict] = []
 
     def add(kind: str, label: str, value: str, url: str) -> None:
-        if not any(c["label"] == label and c["value"] == value for c in channels):
+        if not any(c["label"] == label and (c["value"] == value or (url and c["url"] == url)) for c in channels):
             channels.append({"kind": kind, "label": label, "value": value, "url": url})
 
-    for key, (kind, label, template) in _CHANNEL_TAGS.items():
-        for v in _split(tags.get(key, "")):
-            add(kind, label, v, _as_url(v, template))
+    for key in sorted(tags):
+        m = _CHANNEL_KEY.match(key)
+        name = m.group(2) if m else ""
+        if key in _BOOKING_KEYS:
+            name = "booking"
+        if name not in _CHANNELS or (m and m.group(3) and key not in _BOOKING_KEYS and not m.group(3)[1:].isdigit()):
+            continue
+        kind, label, template = _CHANNELS[name]
+        for v in _split(tags[key]):
+            if v.lower() == "yes":  # «есть WhatsApp» без номера — значит, на основной телефон
+                if not phones:
+                    continue
+                v = phones[0]
+            if v.lower() == "no":
+                continue
+            url = _messenger_url(name, v) if kind == "messenger" else _as_url(v, template)
+            add(kind, label, v, url)
 
     website = ""
-    for key in ("website", "contact:website", "url"):
-        for v in _split(tags.get(key, "")):
+    for key in sorted(tags, key=lambda k: (not k.startswith("website"), k)):
+        if not _WEBSITE_KEY.match(key):
+            continue
+        for v in _split(tags[key]):
             host = _host(v)
             if not host:
                 continue

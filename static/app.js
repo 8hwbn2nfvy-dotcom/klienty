@@ -442,7 +442,7 @@ PAGES.list = () => {
     const addr = [taken, workMode ? p.niche_title : "", p.city_title, [p.street, p.housenumber].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
     const contacts = [];
     if (p.category === "manual") contacts.push('<span class="muted">контакты — в карточке 2ГИС</span>');
-    else if (p.phone) contacts.push(`<a href="tel:${esc(p.phone.replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>`);
+    else if (p.phone) contacts.push(`<a href="tel:${esc(p.phone.replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>${p.more_phones ? `<span class="muted">+${p.more_phones}</span>` : ""}`);
     for (const l of p.links) contacts.push(`<a href="${esc(l.url)}" target="_blank" rel="noopener nofollow">${esc(l.label)}</a>`);
     if (p.no_site_on_map) contacts.push(`<a class="find-site" href="${esc(p.find_site_url)}" target="_blank" rel="noopener">Найти сайт?</a>`);
     return `<li class="row${p.status === "skipped" ? " is-skipped" : ""}" tabindex="0" data-id="${p.id}" style="animation-delay:${Math.min(i, 25) * 40}ms">
@@ -452,6 +452,17 @@ PAGES.list = () => {
       ${p.category === "manual"
         ? '<span class="score manual" title="Без оценки: контакты не известны">?</span>'
         : `<span class="score${p.score >= 60 ? " hi" : ""}" title="Оценка">${p.score}</span>`}</li>`;
+  }
+
+  async function drawChannelStats() {
+    let r;
+    try { r = await api("/api/contact-log/stats"); } catch (e) { return; /* статистика не главное — список и без неё работает */ }
+    const box = $("#channel-stats");
+    if (!r.channels.length) { box.hidden = true; return; }
+    box.innerHTML = `<h2>Какой канал работает</h2><table><thead><tr><th>Канал</th><th title="Сколько раз связался">Всего</th><th title="Ответили">Да</th><th title="Не ответили">Нет</th><th title="Ждём ответа">Ждём</th><th title="Процент ответа">%</th></tr></thead><tbody>${
+      r.channels.map((c) => `<tr><td>${esc(c.title)}</td><td>${c.total}</td><td>${c.answered}</td><td>${c.no_answer}</td><td>${c.waiting}</td><td><b>${c.rate === null ? "—" : c.rate + "%"}</b></td></tr>`).join("")
+    }</tbody></table><p class="muted small">«Всего» — сколько раз связывался, «Да» — ответили, «Нет» — не ответили. % ответа считается по «да» и «нет», «ждём» не учитывается.</p>`;
+    box.hidden = false;
   }
 
   function drawWorkHead() {
@@ -511,6 +522,7 @@ PAGES.list = () => {
         places = r.places;
         drawWorkHead();
         drawRows();
+        drawChannelStats();
         return;
       }
       if (resultJob) {
@@ -693,6 +705,7 @@ PAGES.list = () => {
 
   /* --- карточка --- */
   let openId = null;
+  let openCardData = null; // данные открытой карточки — чтобы перерисовать её после отметки
   let lastFocus = null;
   const layer = $("#card-layer");
 
@@ -723,19 +736,96 @@ PAGES.list = () => {
       ${manual ? `<p><a class="btn full" href="${esc(p.object_url)}" target="_blank" rel="noopener">Открыть в 2ГИС: телефон и сайт</a></p>` : ""}
       <p class="muted">${esc(p.city_title)}, ${esc(addr)}</p>
       <p><b>${esc(cats[p.category] || "")}</b> · ${manual ? "без оценки" : `оценка <b>${p.score}</b> из 100`} · статус: <b id="pc-status">${esc(st[p.status])}</b></p>
+      <section class="pc-sec"><h3>Связаться</h3>${manual ? "<p class='muted'>2ГИС не отдал контакты, в OpenStreetMap этого заведения нет — смотри карточку в 2ГИС.</p>"
+        : contactButtons(p) || "<p class='muted'>На карте контактов нет.</p>"}${manual ? "" : fromOsm}
+        <p class="contact-ask" id="contact-ask" hidden></p></section>
+
       ${siteBlock(p)}
       <section class="pc-sec"><h3>Что предложить</h3><p>${esc(p.offer)}</p></section>
       ${manual ? `<section class="pc-sec"><h3>Почему без оценки</h3><p>Оценку считают по сайту и контактам, а их карта не отдала. Посмотри в 2ГИС и реши сам.</p></section>`
         : `<section class="pc-sec"><h3>Из чего сложилась оценка</h3><ul class="parts">${parts}<li class="total"><span>Итого (от 0 до 100)</span><b>${p.score}</b></li></ul></section>`}
       ${site ? `<section class="pc-sec"><h3>Проверка сайта</h3><p>${site}</p></section>` : ""}
-      <section class="pc-sec"><h3>Контакты</h3>${manual ? "<p class='muted'>2ГИС не отдал контакты, в OpenStreetMap этого заведения нет — смотри карточку в 2ГИС.</p>"
-        : contacts.length ? `<ul class="contacts">${contacts.join("")}</ul>${fromOsm}` : "<p class='muted'>На карте контактов нет.</p>"}</section>
+
       <section class="pc-sec"><h3>На карте</h3><p>${p.source_updated_at
         ? `Запись обновлена или проверена: <b>${new Date(p.source_updated_at).toLocaleDateString("ru-RU")}</b>${p.stale ? " — давно, проверь по телефону, работает ли." : "."}`
         : "Дата обновления записи неизвестна — проверь по телефону, работает ли."}<br>
         <a href="${esc(p.object_url)}" target="_blank" rel="noopener">Открыть объект в ${esc(p.source_title)}</a><br><small class="muted">${esc(p.attribution)}</small></p></section>
       ${stageButtons(p)}
+      ${contactLogHtml(p)}
       <p class="pc-status error" id="pc-error" role="alert" hidden></p>`;
+  }
+
+  // Кнопки связи: только те каналы, что есть у заведения. Кнопка лишь открывает ссылку.
+  const CH_OF = { WhatsApp: "whatsapp", Telegram: "telegram", Instagram: "instagram", VK: "vk", "Почта": "email" };
+  function contactButtons(p) {
+    const main = [], extra = [];
+    const tel = (ph) => "tel:" + ph.replace(/[^\d+]/g, "");
+    p.phones.forEach((ph, i) => main.push(
+      `<a class="cbtn call" href="${esc(tel(ph))}" data-log="call"><span>${i ? "Ещё номер" : "Позвонить"}</span><small>${esc(ph)}</small></a>`));
+    const order = ["WhatsApp", "Telegram", "Instagram", "VK"];
+    for (const label of order) for (const c of p.channels.filter((x) => x.label === label && x.url)) {
+      main.push(`<a class="cbtn ${CH_OF[label]}" href="${esc(c.url)}" target="_blank" rel="noopener nofollow" data-log="${CH_OF[label]}"><span>${label === "VK" ? "ВКонтакте" : label}</span><small>${esc(c.value.replace(/^https?:\/\/(www\.)?/, ""))}</small></a>`);
+    }
+    if (p.website) main.push(`<a class="cbtn site" href="${esc(p.website)}" target="_blank" rel="noopener nofollow" data-log="site"><span>Сайт</span><small>${esc(p.website.replace(/^https?:\/\/(www\.)?/, ""))}</small></a>`);
+    for (const c of p.channels.filter((x) => !order.includes(x.label) && x.url)) {
+      extra.push(`<a class="cbtn extra" href="${esc(c.url)}" target="_blank" rel="noopener nofollow" data-log="${CH_OF[c.label] || "other"}"><span>${esc(c.label)}</span><small>${esc(c.value.replace(/^(mailto:|https?:\/\/(www\.)?)/, ""))}</small></a>`);
+    }
+    if (!main.length && !extra.length) return "";
+    return `<div class="cbtns">${main.join("")}${extra.join("")}</div>
+      <p class="muted small">Кнопка только открывает звонок или приложение — агент ничего не отправляет.</p>`;
+  }
+
+  // Отметки контакта: канал, дата, ответили ли
+  function contactLogHtml(p) {
+    const chs = cache.catalog.contact_channels, log = p.contact_log || [];
+    const when = (d) => new Date(d).toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    const ans = (e) => e.answered === true ? "ответили" : e.answered === false ? "не ответили" : "ждём ответа";
+    const items = log.map((e) => `<li class="clog-item a-${e.answered === true ? "yes" : e.answered === false ? "no" : "wait"}" data-entry="${e.id}">
+        <div><b>${esc(chs[e.channel] || e.channel)}</b> · ${esc(when(e.contacted_at))} · <span class="clog-ans">${ans(e)}</span></div>
+        <div class="clog-btns">
+          <button type="button" data-answer="yes" ${e.answered === true ? "disabled" : ""}>Ответили</button>
+          <button type="button" data-answer="no" ${e.answered === false ? "disabled" : ""}>Не ответили</button>
+          <button type="button" data-answer="wait" ${e.answered === null ? "disabled" : ""}>Ждём</button>
+          <button type="button" class="clog-del" aria-label="Удалить отметку">×</button>
+        </div></li>`).join("");
+    return `<section class="pc-sec clog"><h3>Отметки контакта</h3>
+      ${log.length ? `<ul class="clog-list">${items}</ul>` : `<p class="muted">Пока не связывался. Нажми кнопку связи выше — агент спросит, отметить ли.</p>`}
+      <details class="clog-manual"><summary>Отметить вручную</summary>
+        <div class="clog-chips">${Object.entries(chs).map(([k, t]) => `<button type="button" data-log-manual="${k}">${esc(t)}</button>`).join("")}</div>
+      </details></section>`;
+  }
+
+  async function logContact(channel) {
+    const id = openId; if (!id) return;
+    const chs = cache.catalog.contact_channels, st = cache.catalog.statuses;
+    try {
+      const r = await api(`/api/places/${id}/contact-log`, { method: "POST", body: { channel } });
+      openCardData.contact_log = r.contact_log;
+      if (r.status_changed) {
+        openCardData.status = r.status;
+        const row = places.find((x) => x.id === id); if (row) { row.status = r.status; row.status_at = new Date().toISOString(); }
+        drawRows();
+      }
+      $("#pc-body").innerHTML = cardHtml(openCardData);
+      flash(`Отмечено: ${chs[channel]}${r.status_changed ? `. Этап — «${st[r.status]}»` : ""}.`);
+    } catch (e) { flash("Отметка не сохранилась: " + e.message, "err"); }
+  }
+
+  async function answerContact(entryId, answered) {
+    try {
+      const r = await api(`/api/contact-log/${entryId}/answer`, { method: "POST", body: { answered } });
+      openCardData.contact_log = r.contact_log;
+      $("#pc-body").innerHTML = cardHtml(openCardData);
+    } catch (e) { flash("Не сохранилось: " + e.message, "err"); }
+  }
+
+  async function deleteContact(entryId) {
+    try {
+      const r = await api(`/api/contact-log/${entryId}`, { method: "DELETE" });
+      openCardData.contact_log = r.contact_log;
+      $("#pc-body").innerHTML = cardHtml(openCardData);
+      flash("Отметка удалена.");
+    } catch (e) { flash("Не удалилось: " + e.message, "err"); }
   }
 
   // «На карте сайта нет — проверь»: поиск в Яндексе и поле для адреса, если сайт нашёлся
@@ -762,7 +852,8 @@ PAGES.list = () => {
     btn.disabled = true; btn.textContent = "Проверяю…"; out.hidden = true;
     try {
       const r = await api(`/api/places/${id}/website`, { method: "POST", body: { url } });
-      const p = r.place, cats = cache.catalog.categories;
+      const p = { ...r.place, contact_log: openCardData ? openCardData.contact_log : [] }, cats = cache.catalog.categories;
+      openCardData = p;
       const row = places.find((x) => x.id === id);
       if (row) Object.assign(row, { category: p.category, score: p.score, no_site_on_map: false });
       const verdict = !url ? "Адрес убран, категория пересчитана по данным карты."
@@ -801,6 +892,7 @@ PAGES.list = () => {
     try {
       const p = await api(`/api/places/${id}`);
       if (openId !== id) return;
+      openCardData = p;
       $("#pc-body").innerHTML = cardHtml(p);
     } catch (e) {
       $("#pc-body").innerHTML = `<p class="error">Карточка не открылась: ${esc(e.message)}</p>`;
@@ -847,6 +939,22 @@ PAGES.list = () => {
     saveSite(form, url);
   });
   layer.addEventListener("click", (ev) => {
+    const cb = ev.target.closest("a[data-log]");
+    if (cb) { // ссылка открывается сама; спрашиваем, отметить ли контакт
+      const chs = cache.catalog.contact_channels, ask = $("#contact-ask");
+      ask.innerHTML = `Связался через «${esc(chs[cb.dataset.log])}»? <button type="button" class="btn small" data-log-confirm="${cb.dataset.log}">Отметить</button> <button type="button" class="btn small ghost" data-ask-no>Нет</button>`;
+      ask.hidden = false;
+      return;
+    }
+    const conf = ev.target.closest("[data-log-confirm]"); if (conf) { logContact(conf.dataset.logConfirm); return; }
+    if (ev.target.closest("[data-ask-no]")) { $("#contact-ask").hidden = true; return; }
+    const man = ev.target.closest("[data-log-manual]"); if (man) { logContact(man.dataset.logManual); return; }
+    const ansBtn = ev.target.closest("[data-answer]");
+    if (ansBtn) {
+      const v = ansBtn.dataset.answer; answerContact(Number(ansBtn.closest("[data-entry]").dataset.entry), v === "yes" ? true : v === "no" ? false : null);
+      return;
+    }
+    const del = ev.target.closest(".clog-del"); if (del) { deleteContact(Number(del.closest("[data-entry]").dataset.entry)); return; }
     const clear = ev.target.closest(".clear-site");
     if (clear) { saveSite(clear.closest(".site-form"), ""); return; }
     if (ev.target.closest("[data-close]")) closeCard();
