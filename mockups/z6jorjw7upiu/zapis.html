@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Запись — Am, студия растяжки и фитнеса</title>
+<meta name="description" content="Запись на занятие в студию Am в Саратове.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="badge-mock">Макет</div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html"><b>Am</b><span>растяжка и фитнес</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+    <nav class="nav" id="nav" aria-label="Разделы сайта">
+      <button class="nav-close" type="button" aria-label="Закрыть меню">×</button>
+      <a href="index.html">Главная</a>
+      <a href="zapis.html" aria-current="page">Записаться</a>
+    </nav>
+  </div>
+</header>
+<div class="scrim" hidden></div>
+<main>
+<section class="sec" style="border-top:0">
+  <div class="wrap form-grid">
+    <div>
+      <p class="eyebrow">Запись</p>
+      <h1 style="font-size:clamp(34px,6vw,56px)">Записаться на занятие</h1>
+      <p class="muted">Все поля обязательны.</p>
+      <form class="form" action="spasibo.html" method="get">
+        <div class="field">
+          <label for="f-service">Направление</label>
+          <select id="f-service" required>
+            <option value="">Выберите направление</option>
+            <option>Растяжка</option>
+            <option>Фитнес</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-date">Дата</label>
+          <input id="f-date" type="date" required>
+        </div>
+        <div class="field">
+          <label for="f-name">Имя</label>
+          <input id="f-name" type="text" autocomplete="name" required>
+        </div>
+        <div class="field">
+          <label for="f-phone">Телефон</label>
+          <input id="f-phone" type="tel" autocomplete="tel" required pattern="(\D*\d){10,}\D*" title="Номер телефона: не меньше 10 цифр">
+          <span class="hint">Не меньше 10 цифр.</span>
+        </div>
+        <button class="btn btn-coral" type="submit">Отправить заявку</button>
+      </form>
+    </div>
+    <aside class="card" style="align-self:start">
+      <h2 style="font-size:28px">Что дальше</h2>
+      <ol class="steps">
+        <li>Студия получит заявку.</li>
+        <li>С вами свяжутся по указанному телефону.</li>
+        <li>Приходите на занятие по адресу: Астраханская улица, 102 к4.</li>
+      </ol>
+      <p class="muted">Телефон студии: <span class="ph">[вставить телефон]</span></p>
+      <p class="muted">Часы работы: <span class="ph">[вставить часы работы]</span></p>
+      <a class="btn btn-line" href="https://2gis.ru/firm/70000001087601250" target="_blank" rel="noopener">Открыть на карте</a>
+    </aside>
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <nav aria-label="Страницы сайта"><a href="index.html">Главная</a><a href="zapis.html" aria-current="page">Записаться</a></nav>
+    <p>Am, студия растяжки и фитнеса · Саратов, Астраханская улица, 102 к4</p>
+    <p>Адрес по данным 2ГИС (© 2ГИС).</p>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>
