@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Запись на занятие — Edinstvo Dance Studio</title>
+<meta name="description" content="Заявка на занятие в Edinstvo Dance Studio, Саратов.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="badge">Макет</div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true"></span><span>Edinstvo<small>Dance Studio · Саратов</small></span></a>
+    <button class="menu-btn" type="button" aria-controls="nav" aria-expanded="false">Меню</button>
+    <nav class="nav" id="nav" aria-label="Разделы сайта">
+      <button class="nav-close" type="button" aria-label="Закрыть меню">&times;</button>
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="zapis.html" aria-current="page">Запись на занятие</a></li>
+      </ul>
+    </nav>
+    <button class="nav-shade" type="button" aria-label="Закрыть меню" tabindex="-1"></button>
+  </div>
+</header>
+<main>
+<section class="sec">
+  <div class="wrap contact">
+    <div>
+      <p class="kicker">Запись</p>
+      <h1 style="font-size:clamp(34px,6vw,60px)">Запись на занятие</h1>
+      <p class="lead" style="color:var(--muted)">Заполните заявку: студия свяжется с вами и подтвердит время.</p>
+      <form class="form" method="get" action="spasibo.html">
+        <div class="field">
+          <label for="f-usluga">Направление</label>
+          <select id="f-usluga" required>
+            <option value="" selected disabled>Выберите направление</option>
+            <option value="spisok">[вставить список услуг]</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-data">Дата</label>
+          <input id="f-data" type="date" required>
+        </div>
+        <div class="field">
+          <label for="f-imya">Имя</label>
+          <input id="f-imya" type="text" autocomplete="name" required>
+        </div>
+        <div class="field">
+          <label for="f-tel">Телефон</label>
+          <input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" required pattern="(\D*\d){10,}\D*" title="Введите номер телефона: не меньше 10 цифр">
+          <p class="hint">Не меньше 10 цифр, в любом формате.</p>
+        </div>
+        <button class="btn btn-hot" type="submit">Отправить заявку</button>
+      </form>
+    </div>
+    <aside class="card">
+      <dl>
+        <div><dt>Адрес</dt><dd>улица им. Пугачёва Е.И., 147/151</dd></div>
+        <div><dt>Часы работы</dt><dd><span class="ph">[вставить часы работы]</span></dd></div>
+        <div><dt>Телефон</dt><dd><span class="ph">[вставить телефон]</span></dd></div>
+      </dl>
+      <div class="actions"><a class="btn btn-ink" href="https://2gis.ru/firm/70000001066594097" target="_blank" rel="noopener">Открыть на карте</a></div>
+    </aside>
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <p><strong>Edinstvo Dance Studio</strong> — школа танцев в Саратове.</p>
+      <p>улица им. Пугачёва Е.И., 147/151<br>Телефон: <span class="ph">[вставить телефон]</span><br>Часы работы: <span class="ph">[вставить часы работы]</span></p>
+      <p class="src">Адрес по данным 2ГИС (© 2ГИС).</p>
+    </div>
+    <nav aria-label="Страницы сайта">
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="zapis.html">Запись на занятие</a></li>
+        <li><a href="https://2gis.ru/firm/70000001066594097" target="_blank" rel="noopener">Открыть на карте</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>
