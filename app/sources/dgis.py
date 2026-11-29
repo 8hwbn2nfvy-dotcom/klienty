@@ -48,7 +48,7 @@ def _client() -> httpx.AsyncClient:
 
 
 def _count_request() -> None:
-    """Учёт запросов к 2ГИС по дням: страница «Карты» показывает, сколько потрачено за 30 дней."""
+    """Учёт запросов к 2ГИС по дням: раздел «Карты» на странице «Фильтры» показывает, сколько потрачено за 30 дней."""
     with connect() as c:
         c.execute("""INSERT INTO api_usage(source, day, requests) VALUES ('2gis', current_date, 1)
                      ON CONFLICT (source, day) DO UPDATE SET requests = api_usage.requests + 1""")

@@ -24,6 +24,7 @@ class FoundPlace:
     updated_at: datetime | None = None  # когда запись на карте правили или проверяли последний раз
     contacts_known: bool = True  # False — карта не отдала контакты (2ГИС без платного поля)
     site_on_map: str = ""        # 'no' / 'yes' — карта сама отметила, есть ли сайт в карточке; '' — не сказала
+    opening_hours: str = ""      # часы работы как на карте (OSM opening_hours); нужны снимку для макета
 
 
 @dataclass
@@ -45,7 +46,7 @@ class Source:
     title = ""
     available = False   # можно ли включить
     default_on = False
-    note = ""           # подпись в окне «Карты»
+    note = ""           # подпись в разделе «Карты» на странице «Фильтры»
     unavailable_reason = "подключим позже"
     checkable = False   # есть ли кнопка «Проверить ключ»
     attribution = ""

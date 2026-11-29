@@ -17,19 +17,23 @@
   <button class="btn small ghost menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Меню</button>
   <nav id="menu" class="menu" aria-label="Меню">
     <a class="btn" href="/" data-link>Список</a>
-    <a class="btn" href="/work" data-link>В работе</a>
-    <a class="btn" href="/history" data-link>История</a>
-    <a class="btn" href="/niches" data-link>Ниша</a>
-    <a class="btn" href="/cities" data-link>Город</a>
-    <a class="btn" href="/amount" data-link>Количество</a>
-    <a class="btn" href="/sources" data-link>Карты</a>
+    <a class="btn" href="/filters" data-link>Фильтры</a>
+    <a class="btn" href="/makety" data-link>Макеты</a>
     <a class="btn" href="/settings" data-link>Настройки</a>
+    <button class="btn" type="button" data-logout>Выйти</button>
   </nav>
 </header>
 <div id="flash" class="flash" role="status" aria-live="polite" hidden><p></p><button type="button" class="flash-x" aria-label="Закрыть">×</button></div>
 <main id="main" data-page="{{page}}" data-title="{{title}}">
 {{main}}
 </main>
+<div class="card-layer" id="dlg-layer" hidden>
+  <div class="card-scrim" data-dlg-close></div>
+  <article class="place-card dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title" tabindex="-1">
+    <button class="card-x" type="button" data-dlg-close aria-label="Закрыть">×</button>
+    <div id="dlg-body"></div>
+  </article>
+</div>
 <script src="/static/app.js?v={{version}}" defer></script>
 </body>
 </html>

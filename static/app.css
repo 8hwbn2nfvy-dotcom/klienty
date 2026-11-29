@@ -491,3 +491,33 @@ span.tile.skel { display: block; cursor: default; animation: shimmer 1.3s linear
   .radar .ring, .radar .sweep { display: none; }
   .skel, .row.skel span { animation: none !important; }
 }
+
+/* ---------- фильтры ---------- */
+.filter-sec { margin-top: 22px; }
+.filter-sec h2 small { font-size: 15px; font-weight: 500; }
+.filter-sec .tile-group { grid-column: 1 / -1; margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+.save-bar { position: sticky; bottom: 0; z-index: 5; margin-top: 24px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+.save-bar p { margin: 0 0 8px; }
+.page-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; }
+
+/* ---------- окно поверх страницы ---------- */
+#dlg-layer { z-index: 60; }
+.dlg { max-width: 720px; }
+.prompt-text { width: 100%; min-height: 36dvh; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: 13px/1.45 ui-monospace, Menlo, monospace; resize: vertical; }
+.dlg-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.ok-text { color: var(--ok); }
+.err-text { color: var(--err); }
+
+/* ---------- макеты ---------- */
+.tasks { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
+.task { padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); animation: rise .28s ease both; min-width: 0; }
+.task.skel { min-height: 96px; border: 0; }
+.task-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.task-top b { overflow-wrap: anywhere; }
+.task p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.task-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.task-edit { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.task-edit label { margin: 0; }
+.badge.task-queued { background: var(--warn-soft); color: var(--warn); }
+.badge.task-built { background: var(--ok-soft); color: var(--ok); }
+.badge.task-error { background: var(--err-soft); color: var(--err); }

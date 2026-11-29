@@ -27,7 +27,7 @@ def elements() -> list[dict]:
         {"type": "node", "id": 1, "lat": 48.71, "lon": 44.52, "timestamp": RECENT, "tags": {
             "name": "Шиномонтаж Колесо", "shop": "tyres", "phone": "+7 (8442) 11-22-33",
             "website": "https://vk.com/koleso34", "contact:telegram": "koleso34", "addr:street": "улица Мира",
-            "addr:housenumber": "5", "booking": "https://dikidi.net/123"}},
+            "addr:housenumber": "5", "booking": "https://dikidi.net/123", "opening_hours": "Mo-Su 09:00-20:00"}},
         # только телефон → «создание визитки»
         # запись не правили с 2016 года → «старая запись»
         {"type": "node", "id": 2, "lat": 48.69, "lon": 44.48, "timestamp": "2016-04-02T10:00:00Z", "tags": {

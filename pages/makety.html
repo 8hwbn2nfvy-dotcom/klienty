@@ -1,0 +1,14 @@
+<h1>Макеты</h1>
+<p class="muted">Задачи на сборку макетов. Задача появляется после «Сборка М» в карточке заведения: скопируй промт и вставь его в Claude Code. Статус и адрес готового макета меняешь здесь.</p>
+
+<div class="seg" id="task-filter" role="group" aria-label="Статус задачи">
+  <button type="button" data-st="" class="on" aria-pressed="true">Все</button>
+  <button type="button" data-st="queued" aria-pressed="false">В очереди</button>
+  <button type="button" data-st="built" aria-pressed="false">Собран</button>
+  <button type="button" data-st="error" aria-pressed="false">Ошибка</button>
+</div>
+
+<ul class="tasks" id="tasks">
+  <li class="task skel"></li><li class="task skel"></li><li class="task skel"></li>
+</ul>
+<p class="muted empty" id="tasks-empty" hidden></p>

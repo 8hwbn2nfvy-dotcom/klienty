@@ -92,8 +92,9 @@ def _upsert_places(found: list[FoundPlace], niche_id: str, city_id: str) -> list
         for p in found:
             row = c.execute("""
                 INSERT INTO places(source, ext_type, ext_id, niches, city, name, street, housenumber, lat, lon,
-                                   phones, website, channels, source_updated_at, contacts_known, site_on_map)
-                VALUES (%s, %s, %s, ARRAY[%s], %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   phones, website, channels, source_updated_at, contacts_known, site_on_map,
+                                   opening_hours)
+                VALUES (%s, %s, %s, ARRAY[%s], %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (source, ext_type, ext_id) DO UPDATE SET
                     niches = (SELECT array_agg(DISTINCT x) FROM unnest(places.niches || EXCLUDED.niches) x),
                     city = EXCLUDED.city, name = EXCLUDED.name, street = EXCLUDED.street,
@@ -102,6 +103,7 @@ def _upsert_places(found: list[FoundPlace], niche_id: str, city_id: str) -> list
                     source_updated_at = COALESCE(EXCLUDED.source_updated_at, places.source_updated_at),
                     contacts_known = EXCLUDED.contacts_known, contacts_from = '',
                     site_on_map = CASE WHEN EXCLUDED.site_on_map <> '' THEN EXCLUDED.site_on_map ELSE places.site_on_map END,
+                    opening_hours = CASE WHEN EXCLUDED.opening_hours <> '' THEN EXCLUDED.opening_hours ELSE places.opening_hours END,
                     -- сайт, вписанный владельцем, важнее карты; сменился сайт → старая проверка не про него
                     site_check = CASE WHEN places.website_manual <> '' OR places.website = EXCLUDED.website
                                       THEN places.site_check END,
@@ -111,7 +113,8 @@ def _upsert_places(found: list[FoundPlace], niche_id: str, city_id: str) -> list
                     updated_at = now()
                 RETURNING id""",
                 (p.source, p.ext_type, p.ext_id, niche_id, city_id, p.name, p.street, p.housenumber, p.lat, p.lon,
-                 p.phones, p.website, Jsonb(p.channels), p.updated_at, p.contacts_known, p.site_on_map)).fetchone()
+                 p.phones, p.website, Jsonb(p.channels), p.updated_at, p.contacts_known, p.site_on_map,
+                 p.opening_hours)).fetchone()
             ids.append(row["id"])
     return ids
 

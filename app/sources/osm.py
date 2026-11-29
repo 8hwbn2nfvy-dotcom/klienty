@@ -108,7 +108,7 @@ def normalize(el: dict) -> FoundPlace | None:
     return FoundPlace(source="osm", ext_type=el["type"], ext_id=int(el["id"]), name=name,
                       street=tags.get("addr:street", ""), housenumber=tags.get("addr:housenumber", ""),
                       lat=lat, lon=lon, phones=phones, website=website, channels=channels,
-                      updated_at=updated_at(el))
+                      updated_at=updated_at(el), opening_hours=tags.get("opening_hours", "").strip())
 
 
 async def _overpass(query: str) -> tuple[list[dict], datetime | None]:

@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import os
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 REPO_URL = "https://github.com/8hwbn2nfvy-dotcom/klienty"
 # Внешние сервисы (Overpass, Nominatim, сайты заведений) видят этот User-Agent.
 USER_AGENT = f"KlientyAgent/{VERSION} (+{REPO_URL})"

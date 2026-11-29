@@ -1,0 +1,40 @@
+<h1>Фильтры</h1>
+<p class="muted">Что и где искать. Отметь значения и нажми «Сохранить» внизу. Как добавить нишу или город — README, раздел 3.</p>
+
+<section class="block filter-sec">
+  <h2>Ниша <small class="muted" id="sum-niches"></small></h2>
+  <p class="muted small">Можно несколько.</p>
+  <div class="tiles" id="f-niches" role="group" aria-label="Ниши">
+    <span class="tile skel"></span><span class="tile skel"></span><span class="tile skel"></span><span class="tile skel"></span>
+  </div>
+</section>
+
+<section class="block filter-sec">
+  <h2>Город <small class="muted" id="sum-cities"></small></h2>
+  <p class="muted small">Можно несколько.</p>
+  <div class="tiles" id="f-cities" role="group" aria-label="Города">
+    <span class="tile skel"></span><span class="tile skel"></span>
+  </div>
+</section>
+
+<section class="block filter-sec">
+  <h2>Количество</h2>
+  <p class="muted small">Сколько лучших заведений показать за один поиск, на все выбранные города вместе.</p>
+  <div class="tiles tiles-num" id="f-amount" role="group" aria-label="Количество">
+    <span class="tile skel"></span><span class="tile skel"></span><span class="tile skel"></span><span class="tile skel"></span>
+    <span class="tile skel"></span><span class="tile skel"></span><span class="tile skel"></span><span class="tile skel"></span>
+  </div>
+</section>
+
+<section class="block filter-sec">
+  <h2>Карты</h2>
+  <p class="muted small">Где искать заведения. Можно включить несколько.</p>
+  <ul class="sources" id="sources">
+    <li class="source skel"></li><li class="source skel"></li><li class="source skel"></li>
+  </ul>
+</section>
+
+<div class="save-bar">
+  <p class="muted small" id="dirty" role="status"></p>
+  <button class="btn big full" id="save" type="button" disabled>Сохранить</button>
+</div>

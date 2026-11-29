@@ -38,7 +38,7 @@ def test_pages_require_login(client):
     assert client.post("/api/login", json={"password": "wrong"}).status_code == 401
     assert client.post("/api/setup/hash", json={"password": "12345678", "password2": "12345678"}).status_code == 403
     login(client)
-    for path in ("/", "/niches", "/cities", "/amount", "/sources", "/settings"):
+    for path in ("/", "/filters", "/makety", "/history", "/work", "/settings"):
         r = client.get(path)
         assert r.status_code == 200 and 'id="main"' in r.text and "[hidden]" not in r.text
     assert client.get("/static/app.css").text.startswith("/*")
@@ -150,7 +150,7 @@ def test_interrupted_jobs_marked_on_restart(client):
 def test_migrations_are_recorded(client):
     from app.db import fetch_all
     names = [r["name"] for r in fetch_all("SELECT name FROM schema_migrations")]
-    assert names == ["001_init.sql", "002_multi_niche_city.sql", "003_cancel_history_freshness.sql", "004_refresh_map_cache.sql", "005_2gis.sql", "006_contacts_known.sql", "007_website_manual.sql", "008_contact_log.sql", "009_site_on_map.sql"]
+    assert names == ["001_init.sql", "002_multi_niche_city.sql", "003_cancel_history_freshness.sql", "004_refresh_map_cache.sql", "005_2gis.sql", "006_contacts_known.sql", "007_website_manual.sql", "008_contact_log.sql", "009_site_on_map.sql", "010_mockup_tasks.sql"]
     from app.migrate import migrate
     assert migrate() == []
 

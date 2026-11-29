@@ -146,6 +146,14 @@ $("#main").addEventListener("animationend", (ev) => {
   if (ev.target === ev.currentTarget) ev.currentTarget.classList.remove("entering");
 });
 
+// «Выйти» — в меню и в «Настройках»
+document.addEventListener("click", async (ev) => {
+  if (!ev.target.closest("[data-logout]")) return;
+  try { await api("/api/logout", { method: "POST" }); } catch (e) { /* выход всё равно: без cookie сервер пустит только на /login */ }
+  try { localStorage.removeItem("theme"); } catch (e) { /* приватный режим: тема и так не запомнена */ }
+  location.assign("/login");
+});
+
 function markMenu() {
   for (const a of $$(".menu a")) {
     if (a.getAttribute("href") === location.pathname) a.setAttribute("aria-current", "page");
@@ -225,127 +233,259 @@ PAGES.login = () => {
   });
 };
 
-/* ===== плитки: ниши и города (несколько) / количество (одно) ===== */
-function tilesPage() {
-  const box = $("#tiles"); const key = box.dataset.key;
-  const multi = box.dataset.multi === "1";
+/* ===== фильтры: ниша, город, количество и карты на одной странице, одна кнопка «Сохранить» ===== */
+PAGES.filters = () => {
   let alive = true;
-  let items = [];
-  let saved = [];      // что лежит в настройках
-  let picked = [];     // что отмечено сейчас (для ниш и городов — до «Готово»)
+  let data = null;
+  let saved = null;   // что лежит в настройках
+  let draft = null;   // что отмечено сейчас
 
-  const titleOf = (id) => (items.find((x) => x.id === id) || {}).title || id;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const titleOf = (list, id) => (list.find((x) => x.id === id) || {}).title || id;
+  const tile = (key, it, i) =>
+    `<button type="button" class="tile" data-key="${key}" data-id="${esc(it.id)}" aria-pressed="false" style="animation-delay:${Math.min(i, 20) * 40}ms">${esc(it.title)}</button>`;
+
   function mark() {
-    for (const t of $$(".tile[data-id]", box)) {
-      const id = key === "amount" ? Number(t.dataset.id) : t.dataset.id;
-      const on = picked.includes(id);
+    for (const t of $$(".tile[data-key]")) {
+      const k = t.dataset.key;
+      const on = k === "amount" ? draft.amount === Number(t.dataset.id) : draft[k].includes(t.dataset.id);
       t.classList.toggle("on", on); t.setAttribute("aria-pressed", String(on));
     }
-    if (multi) {
-      $("#done").disabled = picked.length === 0;
-      $("#picked").textContent = picked.length ? "Выбрано: " + picked.map(titleOf).join(", ") : "Ничего не выбрано — отметь хотя бы одно.";
-    }
+    for (const input of $$("#sources input[data-id]")) input.checked = !!draft.sources[input.dataset.id];
+    const c = data.catalog;
+    $("#sum-niches").textContent = draft.niches.length ? "· " + draft.niches.map((x) => titleOf(c.niches, x)).join(", ") : "· ничего не выбрано";
+    $("#sum-cities").textContent = draft.cities.length ? "· " + draft.cities.map((x) => titleOf(c.cities, x)).join(", ") : "· ничего не выбрано";
+    const dirty = !same(draft, saved);
+    const problems = [];
+    if (!draft.niches.length) problems.push("выбери хотя бы одну нишу");
+    if (!draft.cities.length) problems.push("выбери хотя бы один город");
+    $("#save").disabled = !dirty || problems.length > 0;
+    $("#dirty").textContent = problems.length ? "Нельзя сохранить: " + problems.join(", ") + "."
+      : dirty ? "Есть несохранённые изменения." : "Всё сохранено.";
   }
 
   (async () => {
-    let data;
-    try { data = await loadSettings(); } catch (e) { flash(e.message, "err"); return; }
+    try { data = await loadSettings(true); } catch (e) { flash(e.message, "err", true); return; }
     if (!alive) return;
-    items = key === "niches" ? data.catalog.niches : key === "cities" ? data.catalog.cities
-      : data.catalog.amounts.map((n) => ({ id: n, title: String(n) }));
-    saved = multi ? [...data.settings[key]] : [data.settings[key]];
-    picked = [...saved];
-    const tile = (it, i) =>
-      `<button type="button" class="tile" data-id="${esc(it.id)}" aria-pressed="false" style="animation-delay:${Math.min(i, 20) * 40}ms">${esc(it.title)}</button>`;
-    if (key === "niches") {
-      // ниш много — по группам, с заголовком у каждой
-      let i = 0;
-      box.innerHTML = data.catalog.niche_groups.map((g) => {
-        const inGroup = items.filter((it) => it.group === g);
-        return inGroup.length ? `<h2 class="tile-group">${esc(g)}</h2>${inGroup.map((it) => tile(it, i++)).join("")}` : "";
-      }).join("");
-    } else {
-      box.innerHTML = items.map(tile).join("");
-    }
+    const s = data.settings, c = data.catalog;
+    saved = { niches: [...s.niches], cities: [...s.cities], amount: s.amount, sources: { ...s.sources } };
+    draft = JSON.parse(JSON.stringify(saved));
+    let i = 0;
+    $("#f-niches").innerHTML = c.niche_groups.map((g) => {
+      const inGroup = c.niches.filter((it) => it.group === g);
+      return inGroup.length ? `<h3 class="tile-group">${esc(g)}</h3>${inGroup.map((it) => tile("niches", it, i++)).join("")}` : "";
+    }).join("");
+    $("#f-cities").innerHTML = c.cities.map((it, j) => tile("cities", it, j)).join("");
+    $("#f-amount").innerHTML = c.amounts.map((n, j) => tile("amount", { id: n, title: String(n) }, j)).join("");
+    $("#sources").innerHTML = c.sources.map((x, j) => `
+      <li class="source${x.available ? "" : " soon"}" style="animation-delay:${j * 40}ms">
+        <div class="src-main">
+          <div class="src-name"><b>${esc(x.title)}</b><small>${esc(x.available ? (x.note || "Работает") : (x.note || "Подключим позже"))}</small></div>
+          ${x.available ? "" : `<span class="soon-badge">${x.checkable ? "Нет ключа" : "Скоро"}</span>`}
+          <label class="switch" aria-label="${esc(x.title)}"><input type="checkbox" data-id="${esc(x.id)}" ${x.available ? "" : "disabled"}><span></span></label>
+        </div>
+        ${x.checkable ? `<div class="src-check"><button class="btn small ghost" type="button" data-check="${esc(x.id)}">Проверить ключ</button><p class="src-result" role="status" hidden></p></div>` : ""}
+      </li>`).join("");
     mark();
   })();
 
-  async function save(value, label) {
-    const r = await api("/api/settings", { method: "PUT", body: { [key]: value } });
-    cache = { ...cache, settings: r.settings };
-    const notice = r.changed.length ? [`Сохранено: ${label}.`] : [`Выбор не поменялся: ${label} — ничего не изменилось.`, "warn"];
-    navigate("/", { notice });
-  }
-
-  box.addEventListener("click", async (ev) => {
-    const b = ev.target.closest(".tile[data-id]"); if (!b) return;
-    if (multi) {
-      const id = b.dataset.id;
-      picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
+  const main = $("#main");
+  const onClick = async (ev) => {
+    const t = ev.target.closest(".tile[data-key]");
+    if (t && draft) {
+      const k = t.dataset.key;
+      if (k === "amount") draft.amount = Number(t.dataset.id);
+      else draft[k] = draft[k].includes(t.dataset.id) ? draft[k].filter((x) => x !== t.dataset.id) : [...draft[k], t.dataset.id];
       mark();
       return;
     }
-    const id = Number(b.dataset.id);
-    picked = [id]; mark();
-    try { await save(id, b.textContent); }
-    catch (e) { picked = [...saved]; mark(); flash("Не сохранилось, выбор вернулся назад: " + e.message, "err"); }
-  });
-
-  if (multi) {
-    $("#done").addEventListener("click", async () => {
-      const btn = $("#done"); btn.disabled = true;
-      try { await save(picked, picked.map(titleOf).join(", ")); }
-      catch (e) { btn.disabled = false; flash("Не сохранилось: " + e.message, "err"); }
-    });
-  }
-  return () => { alive = false; };
-}
-PAGES.niches = tilesPage;
-PAGES.cities = tilesPage;
-PAGES.amount = tilesPage;
-
-/* ===== карты ===== */
-PAGES.sources = () => {
-  const ul = $("#sources");
-  const draw = (data) => {
-    ul.innerHTML = data.catalog.sources.map((s, i) => `
-      <li class="source${s.available ? "" : " soon"}" style="animation-delay:${i * 40}ms">
-        <div class="src-main">
-          <div class="src-name"><b>${esc(s.title)}</b><small>${esc(s.available ? (s.note || "Работает") : (s.note || "Подключим позже"))}</small></div>
-          ${s.available ? "" : `<span class="soon-badge">${s.checkable ? "Нет ключа" : "Скоро"}</span>`}
-          <label class="switch" aria-label="${esc(s.title)}"><input type="checkbox" data-id="${esc(s.id)}" ${data.settings.sources[s.id] ? "checked" : ""} ${s.available ? "" : "disabled"}><span></span></label>
-        </div>
-        ${s.checkable ? `<div class="src-check"><button class="btn small ghost" type="button" data-check="${esc(s.id)}">Проверить ключ</button><p class="src-result" role="status" hidden></p></div>` : ""}
-      </li>`).join("");
+    const chk = ev.target.closest("button[data-check]");
+    if (chk) {
+      const out = $(".src-result", chk.parentElement);
+      chk.disabled = true; chk.textContent = "Проверяю…"; out.hidden = true;
+      try {
+        const r = await api(`/api/sources/${chk.dataset.check}/check`, { method: "POST" });
+        out.textContent = r.message; out.className = "src-result " + (r.ok ? "ok" : "err");
+      } catch (e) { out.textContent = "Проверка не прошла: " + e.message; out.className = "src-result err"; }
+      out.hidden = false; chk.disabled = false; chk.textContent = "Проверить ключ";
+    }
   };
-  loadSettings(true).then(draw).catch((e) => flash(e.message, "err"));
-  ul.addEventListener("click", async (ev) => {
-    const b = ev.target.closest("button[data-check]"); if (!b) return;
-    const out = $(".src-result", b.parentElement);
-    b.disabled = true; b.textContent = "Проверяю…"; out.hidden = true;
+  const onChange = (ev) => {
+    const input = ev.target.closest("#sources input[data-id]"); if (!input || !draft) return;
+    draft.sources = { ...draft.sources, [input.dataset.id]: input.checked };
+    mark();
+  };
+  main.addEventListener("click", onClick);
+  main.addEventListener("change", onChange);
+
+  $("#save").addEventListener("click", async () => {
+    const btn = $("#save"); btn.disabled = true; btn.textContent = "Сохраняю…";
     try {
-      const r = await api(`/api/sources/${b.dataset.check}/check`, { method: "POST" });
-      out.textContent = r.message; out.className = "src-result " + (r.ok ? "ok" : "err");
-    } catch (e) {
-      out.textContent = "Проверка не прошла: " + e.message; out.className = "src-result err";
-    }
-    out.hidden = false; b.disabled = false; b.textContent = "Проверить ключ";
-  });
-  ul.addEventListener("change", async (ev) => {
-    const input = ev.target.closest("input[data-id]"); if (!input) return;
-    const next = { ...cache.settings.sources, [input.dataset.id]: input.checked };
-    try {
-      const r = await api("/api/settings", { method: "PUT", body: { sources: next } });
+      const r = await api("/api/settings", { method: "PUT", body: draft });
       cache = { ...cache, settings: r.settings };
-      const name = title(cache.catalog.sources, input.dataset.id);
-      if (!r.changed.length) flash("Ничего не изменилось.", "warn");
-      else if (!Object.values(r.settings.sources).some(Boolean)) flash(`${name} выключена. Ни одна карта не включена — поиск не запустится.`, "warn");
-      else flash(`${name}: ${input.checked ? "включена" : "выключена"}.`);
+      const s = r.settings;
+      saved = { niches: [...s.niches], cities: [...s.cities], amount: s.amount, sources: { ...s.sources } };
+      draft = JSON.parse(JSON.stringify(saved));
+      if (!r.changed.length) flash("Ничего не изменилось: эти значения уже были сохранены.", "warn");
+      else if (!Object.values(s.sources).some(Boolean)) flash("Сохранено. Ни одна карта не включена — поиск не запустится.", "warn", true);
+      else flash("Сохранено. Поиск на странице «Список» возьмёт эти значения.");
     } catch (e) {
-      input.checked = !input.checked; // откат: показываем, что не сохранилось
-      flash("Не сохранилось, переключатель вернулся назад: " + e.message, "err");
+      flash("Не сохранилось, на странице остался твой выбор: " + e.message, "err", true);
     }
+    btn.textContent = "Сохранить";
+    if (draft) mark();
   });
+
+  return () => { alive = false; main.removeEventListener("click", onClick); main.removeEventListener("change", onChange); };
+};
+
+/* ===== окно поверх страницы (промт и т. п.) ===== */
+let dlgFocus = null;
+function openDialog(html) {
+  dlgFocus = document.activeElement;
+  $("#dlg-body").innerHTML = html;
+  $("#dlg-layer").hidden = false;
+  $("#dlg").focus();
+}
+function closeDialog() {
+  $("#dlg-layer").hidden = true;
+  $("#dlg-body").innerHTML = "";
+  if (dlgFocus && dlgFocus.focus) dlgFocus.focus();
+}
+$("#dlg-layer").addEventListener("click", (ev) => { if (ev.target.closest("[data-dlg-close]")) closeDialog(); });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#dlg-layer").hidden) { ev.stopImmediatePropagation(); closeDialog(); } }, true);
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    // iPad без разрешения на буфер: копируем через скрытое поле
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+}
+
+/** Окно с промтом: «Скопировать», «Открыть Claude Code». */
+function promptDialog(task, { note = "", warnings = [] } = {}) {
+  openDialog(`
+    <h2 id="dlg-title">Промт: ${esc(task.name)}</h2>
+    ${note ? `<p class="note">${esc(note)}</p>` : ""}
+    ${warnings.map((w) => `<p class="note warn">${esc(w)}</p>`).join("")}
+    <p class="muted small">Папка макета: <code>mockups/${esc(task.slug)}/</code>. Скопируй текст и вставь его в Claude Code в репозитории klienty.</p>
+    <textarea class="prompt-text" id="prompt-text" readonly>${esc(task.prompt)}</textarea>
+    <p class="muted small" id="copy-result" role="status"></p>
+    <div class="dlg-actions">
+      <button class="btn" type="button" id="copy-prompt">Скопировать</button>
+      <a class="btn ghost" href="https://claude.ai/code" target="_blank" rel="noopener">Открыть Claude Code</a>
+      <a class="btn ghost" href="/makety" data-link data-dlg-close>Все задачи</a>
+    </div>`);
+  $("#copy-prompt").addEventListener("click", async () => {
+    const ok = await copyText(task.prompt);
+    const out = $("#copy-result");
+    out.textContent = ok ? "Скопировано. Вставь в Claude Code." : "Не скопировалось автоматически: выдели текст в поле и скопируй вручную.";
+    out.className = "small " + (ok ? "ok-text" : "err-text");
+  });
+}
+
+/* ===== макеты: задачи «Сборка М» ===== */
+PAGES.makety = () => {
+  let alive = true;
+  let status = "";
+  let tasks = [];
+  const fmt = (d) => new Date(d).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+
+  function taskHtml(t, i) {
+    return `<li class="task" data-id="${t.id}" style="animation-delay:${Math.min(i, 25) * 40}ms">
+      <div class="task-top"><b>${esc(t.name)}</b><span class="badge task-${t.status}">${esc(t.status_title)}</span></div>
+      <p class="muted small">${esc(t.niche)} · ${esc(t.city)} · ${esc(t.mode)} · ${esc(fmt(t.created_at))} · №${t.id}</p>
+      <p class="muted small">Папка: <code>mockups/${esc(t.slug)}/</code>${t.mockup_url ? ` · <a href="${esc(t.mockup_url)}" target="_blank" rel="noopener">${esc(t.mockup_url)}</a>` : ""}</p>
+      <div class="task-actions">
+        ${t.mockup_url ? `<a class="btn small" href="${esc(t.mockup_url)}" target="_blank" rel="noopener">Открыть макет</a>` : ""}
+        <button class="btn small ghost" type="button" data-act="prompt">Промт</button>
+        <button class="btn small ghost" type="button" data-act="edit" aria-expanded="false">Изменить статус</button>
+        <button class="btn small ghost" type="button" data-act="delete">Удалить задачу</button>
+      </div>
+      <form class="task-edit" hidden>
+        <div class="seg" role="group" aria-label="Статус">
+          ${Object.entries({ queued: "В очереди", built: "Собран", error: "Ошибка" }).map(([k, v]) =>
+            `<button type="button" data-set="${k}" class="${k === t.status ? "on" : ""}" aria-pressed="${k === t.status}">${v}</button>`).join("")}
+        </div>
+        <label>Адрес макета (только https://)</label>
+        <input type="url" inputmode="url" name="url" autocomplete="off" placeholder="https://…" value="${esc(t.mockup_url || "")}">
+        <p class="task-msg error" role="alert" hidden></p>
+        <div class="task-actions"><button class="btn small" type="submit">Сохранить</button><button class="btn small ghost" type="button" data-act="cancel">Отмена</button></div>
+      </form></li>`;
+  }
+
+  async function load() {
+    const ul = $("#tasks");
+    try {
+      const r = await api("/api/mockups" + (status ? "?status=" + status : ""));
+      if (!alive) return;
+      tasks = r.tasks;
+    } catch (e) { ul.innerHTML = ""; flash("Задачи не загрузились: " + e.message, "err", true); return; }
+    ul.innerHTML = tasks.map(taskHtml).join("");
+    const empty = $("#tasks-empty");
+    empty.hidden = tasks.length > 0;
+    empty.textContent = status ? "Задач с таким статусом нет." : "Задач пока нет. Нажми «Сборка М» в карточке.";
+  }
+
+  const main = $("#main");
+  const onClick = async (ev) => {
+    const f = ev.target.closest("#task-filter button[data-st]");
+    if (f) {
+      status = f.dataset.st;
+      $$("#task-filter button").forEach((b) => { b.classList.toggle("on", b === f); b.setAttribute("aria-pressed", String(b === f)); });
+      load();
+      return;
+    }
+    const li = ev.target.closest(".task[data-id]"); if (!li) return;
+    const id = Number(li.dataset.id);
+    const set = ev.target.closest("button[data-set]");
+    if (set) {
+      $$("button[data-set]", li).forEach((b) => { b.classList.toggle("on", b === set); b.setAttribute("aria-pressed", String(b === set)); });
+      return;
+    }
+    const act = ev.target.closest("[data-act]"); if (!act) return;
+    const form = $(".task-edit", li);
+    if (act.dataset.act === "prompt") {
+      try { promptDialog(await api(`/api/mockups/${id}`)); } catch (e) { flash("Промт не открылся: " + e.message, "err"); }
+    } else if (act.dataset.act === "edit") {
+      form.hidden = !form.hidden; act.setAttribute("aria-expanded", String(!form.hidden));
+    } else if (act.dataset.act === "cancel") {
+      form.hidden = true;
+    } else if (act.dataset.act === "delete") {
+      if (!confirm("Удалить задачу? Промт и адрес макета пропадут. Папка mockups/ в репозитории не тронется.")) return;
+      try { await api(`/api/mockups/${id}`, { method: "DELETE" }); flash("Задача удалена."); load(); }
+      catch (e) { flash("Не удалилось: " + e.message, "err"); }
+    }
+  };
+  const onSubmit = async (ev) => {
+    const form = ev.target.closest(".task-edit"); if (!form) return;
+    ev.preventDefault();
+    const li = form.closest(".task[data-id]"), id = Number(li.dataset.id);
+    const msg = $(".task-msg", form);
+    const st = ($("button[data-set].on", form) || {}).dataset?.set;
+    const url = form.url.value.trim();
+    const fail = (t) => { msg.textContent = t; msg.hidden = false; };
+    msg.hidden = true;
+    if (url && !url.startsWith("https://")) return fail("Адрес макета должен начинаться с https://");
+    if (st === "built" && !url) return fail("Статус «собран» нельзя поставить без адреса макета.");
+    try {
+      const r = await api(`/api/mockups/${id}`, { method: "PUT", body: { status: st, mockup_url: url } });
+      if (!r.changed) return fail("Ничего не изменилось: статус и адрес уже такие.");
+      flash(`Задача №${id}: «${r.task.status_title}».`);
+      load();
+    } catch (e) { fail("Не сохранилось: " + e.message); }
+  };
+  main.addEventListener("click", onClick);
+  main.addEventListener("submit", onSubmit);
+  load();
+  return () => { alive = false; main.removeEventListener("click", onClick); main.removeEventListener("submit", onSubmit); };
 };
 
 /* ===== настройки ===== */
@@ -369,11 +509,6 @@ PAGES.settings = () => {
       applyTheme(prev); mark(prev);
       flash("Оформление не сохранилось, вернул прежнее: " + e.message, "err");
     }
-  });
-  $("#logout").addEventListener("click", async () => {
-    try { await api("/api/logout", { method: "POST" }); } catch (e) { /* выход всё равно: cookie удалится на /login */ }
-    try { localStorage.removeItem("theme"); } catch (e) { /* не важно */ }
-    location.assign("/login");
   });
 };
 
@@ -753,6 +888,7 @@ PAGES.list = () => {
         : "Дата обновления записи неизвестна — проверь по телефону, работает ли."}<br>
         <a href="${esc(p.object_url)}" target="_blank" rel="noopener">Открыть объект в ${esc(p.source_title)}</a><br><small class="muted">${esc(p.attribution)}</small></p></section>
       ${stageButtons(p)}
+      ${mockupButton(p)}
       ${contactLogHtml(p)}
       <p class="pc-status error" id="pc-error" role="alert" hidden></p>`;
   }
@@ -889,6 +1025,30 @@ PAGES.list = () => {
       <button class="btn ghost full reset" type="button" data-status="new">Вернуть в «новое» (убрать из работы)</button></section>`;
   }
 
+  // «Сборка М»: снимок карточки и промт для Claude Code
+  function mockupButton(p) {
+    const can = ["site", "card", "upgrade"].includes(p.category);
+    return `<section class="pc-sec"><h3>Макет</h3>
+      <button class="btn ghost full" type="button" data-mockup ${can ? "" : "disabled"}>${p.queued_task_id ? `Уже в очереди (задача №${p.queued_task_id})` : "Сборка М"}</button>
+      <p class="muted small">${can ? "Агент сохранит снимок карточки и соберёт промт. Макет делает Claude Code по этому промту."
+        : "Сборка доступна для «создания сайта», «создания визитки» и «доработки»."}</p></section>`;
+  }
+
+  async function makeMockup(btn) {
+    const id = openId; if (!id) return;
+    btn.disabled = true;
+    try {
+      const r = await api(`/api/places/${id}/mockup`, { method: "POST" });
+      if (openCardData && openCardData.id === id) {
+        openCardData.queued_task_id = r.task.id;
+        $("#pc-body").innerHTML = cardHtml(openCardData);
+      }
+      promptDialog(r.task, { warnings: r.warnings, note: r.existing
+        ? `Задача №${r.task.id} уже в очереди — вторую не создаю. Ниже её промт.`
+        : `Задача №${r.task.id} поставлена в очередь. Она видна на странице «Макеты».` });
+    } catch (e) { flash("Задача не создалась: " + e.message, "err", true); btn.disabled = false; }
+  }
+
   async function openCard(id, rowEl) {
     lastFocus = rowEl;
     openId = id;
@@ -961,13 +1121,14 @@ PAGES.list = () => {
       return;
     }
     const del = ev.target.closest(".clog-del"); if (del) { deleteContact(Number(del.closest("[data-entry]").dataset.entry)); return; }
+    const mk = ev.target.closest("button[data-mockup]"); if (mk) { makeMockup(mk); return; }
     const clear = ev.target.closest(".clear-site");
     if (clear) { saveSite(clear.closest(".site-form"), ""); return; }
     if (ev.target.closest("[data-close]")) closeCard();
     const b = ev.target.closest("button[data-status]"); if (b) setStatus(b.dataset.status);
   });
   const onKey = (ev) => {
-    if (layer.hidden) return;
+    if (layer.hidden || !$("#dlg-layer").hidden) return;
     if (ev.key === "Escape") closeCard();
     else if (ev.key === "1" && $(".pc-actions")) setStatus("work");
     else if (ev.key === "2" && $(".pc-actions")) setStatus("skipped");

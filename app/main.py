@@ -16,7 +16,8 @@ from pydantic import BaseModel
 import re
 from urllib.parse import quote
 
-from app import auth, catalog, config, jobs, scoring, sitecheck, store
+from app import auth, catalog, config, jobs, mockups, scoring, sitecheck, store
+from app.prompt.build_make_prompt import PromptError
 from app.db import DbNotConfigured, Jsonb, connect, execute, fetch_all, fetch_one
 from app.migrate import migrate
 from app.passwords import clean, hash_password
@@ -26,10 +27,11 @@ from app.sources import SOURCES, get as get_source
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("klienty")
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = {"/": "list", "/history": "history", "/niches": "niches", "/cities": "cities", "/amount": "amount",
-         "/sources": "sources", "/settings": "settings"}
-TITLES = {"list": "Клиенты", "history": "История", "niches": "Ниша", "cities": "Город", "amount": "Количество",
-          "sources": "Карты", "settings": "Настройки", "login": "Вход"}
+PAGES = {"/": "list", "/history": "history", "/filters": "filters", "/makety": "makety", "/settings": "settings"}
+TITLES = {"list": "Клиенты", "history": "История", "filters": "Фильтры", "makety": "Макеты",
+          "settings": "Настройки", "login": "Вход"}
+# Старые отдельные окна выбора теперь на одной странице «Фильтры».
+OLD_FILTER_PAGES = ("/niches", "/cities", "/amount", "/sources")
 STATUSES = {"new": "Новое", "work": "Взято в работу", "contacted": "Жду ответа", "no_answer": "Не ответили",
             "agreed": "Делаю сайт", "done": "Сделано", "refused": "Отказались", "skipped": "Пропущено"}
 # этапы после «беру в работу» — страница «В работе»; порядок = порядок кнопок
@@ -84,6 +86,16 @@ async def _db_missing(_: Request, e: DbNotConfigured):
     return JSONResponse({"detail": str(e)}, status_code=503)
 
 
+@app.exception_handler(mockups.MockupError)
+async def _mockup_error(_: Request, e: mockups.MockupError):
+    return JSONResponse({"detail": str(e)}, status_code=e.status)
+
+
+@app.exception_handler(PromptError)
+async def _prompt_error(_: Request, e: PromptError):
+    return JSONResponse({"detail": str(e)}, status_code=500)
+
+
 @app.exception_handler(psycopg.Error)
 async def _db_error(_: Request, e: psycopg.Error):
     log.exception("db error")
@@ -117,6 +129,16 @@ def _page_route(path: str, page: str):
 
 for _path, _page in PAGES.items():
     _page_route(_path, _page)
+
+
+def _old_filter_route(path: str):
+    def handler():
+        return RedirectResponse("/filters", status_code=301)
+    app.add_api_route(path, handler, methods=["GET"], include_in_schema=False, name=f"old_{path[1:]}")
+
+
+for _path in OLD_FILTER_PAGES:
+    _old_filter_route(_path)
 
 
 @app.get("/work", response_class=HTMLResponse)
@@ -269,7 +291,7 @@ async def start_search(request: Request):
     s = await asyncio.to_thread(store.get_all)
     enabled = [sid for sid, on in s["sources"].items() if on]
     if not enabled:
-        raise HTTPException(400, "Ни одна карта не включена. Открой «Карты» и включи OpenStreetMap.")
+        raise HTTPException(400, "Ни одна карта не включена. Открой «Фильтры», включи OpenStreetMap в разделе «Карты» и нажми «Сохранить».")
     return await _create_and_launch(s["niches"], s["cities"], s["amount"], enabled, s["categories"])
 
 
@@ -403,7 +425,51 @@ def place_card(place_id: int, request: Request):
     r = fetch_one("SELECT * FROM places WHERE id = %s", (place_id,))
     if not r:
         raise HTTPException(404, "Такой записи нет (возможно, её удалили).")
-    return _card(r) | {"contact_log": _contact_log(place_id)}
+    return _card(r) | {"contact_log": _contact_log(place_id), "queued_task_id": mockups.queued_task_id(place_id)}
+
+
+# ---------- макеты: «Сборка М» и страница «Макеты» ----------
+
+@app.post("/api/places/{place_id}/mockup")
+def create_mockup(place_id: int, request: Request):
+    """«Сборка М»: снимок карточки + промт. Задача «в очереди» на место — не больше одной."""
+    auth.require(request)
+    ensure_db()
+    return mockups.create(place_id)
+
+
+@app.get("/api/mockups")
+def list_mockups(request: Request, status: str | None = None):
+    auth.require(request)
+    ensure_db()
+    return {"tasks": mockups.list_tasks(status or None), "statuses": mockups.STATUSES}
+
+
+@app.get("/api/mockups/{task_id}")
+def get_mockup(task_id: int, request: Request):
+    auth.require(request)
+    ensure_db()
+    return mockups.get(task_id)
+
+
+class MockupBody(BaseModel):
+    status: str | None = None
+    mockup_url: str | None = None
+
+
+@app.put("/api/mockups/{task_id}")
+def update_mockup(task_id: int, body: MockupBody, request: Request):
+    auth.require(request)
+    ensure_db()
+    return mockups.update(task_id, body.model_dump(exclude_unset=True))
+
+
+@app.delete("/api/mockups/{task_id}")
+def delete_mockup(task_id: int, request: Request):
+    auth.require(request)
+    ensure_db()
+    mockups.delete(task_id)
+    return {"ok": True}
 
 
 def _contact_log(place_id: int) -> list[dict]:
