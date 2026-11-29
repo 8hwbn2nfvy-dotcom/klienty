@@ -63,4 +63,13 @@
       });
     });
   });
+  // Просмотр через htmlpreview.github.io: он переписывает ссылки, но не action формы.
+  if (location.hostname === 'htmlpreview.github.io') {
+    document.querySelectorAll('form[action]').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        location.href = location.href.replace(/[^\/?]*$/, f.getAttribute('action'));
+      });
+    });
+  }
 })();
