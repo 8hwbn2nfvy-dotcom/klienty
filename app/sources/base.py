@@ -23,6 +23,7 @@ class FoundPlace:
     channels: list[dict] = field(default_factory=list)  # [{kind, label, value, url}]
     updated_at: datetime | None = None  # когда запись на карте правили или проверяли последний раз
     contacts_known: bool = True  # False — карта не отдала контакты (2ГИС без платного поля)
+    site_on_map: str = ""        # 'no' / 'yes' — карта сама отметила, есть ли сайт в карточке; '' — не сказала
 
 
 @dataclass
@@ -32,6 +33,7 @@ class SearchResult:
     from_cache: bool
     data_at: datetime | None = None  # на какую дату данные карты у ответившего сервера
     note: str = ""  # что владельцу стоит знать об этом ответе (например, лимит демо-ключа)
+    cache_key: str = ""  # под каким ключом задача сохраняет этот ответ в суточный кэш; пусто — id ниши
 
 
 class SourceError(RuntimeError):
@@ -48,7 +50,8 @@ class Source:
     checkable = False   # есть ли кнопка «Проверить ключ»
     attribution = ""
 
-    async def search(self, niche: Niche, city: City) -> SearchResult:
+    async def search(self, niche: Niche, city: City, want: dict | None = None) -> SearchResult:
+        """want — что нужно задаче: {"no_site": bool, "with_site": bool}. Карты без такого фильтра его не смотрят."""
         raise SourceError(f"Источник «{self.title}» ещё не подключён.")
 
     def object_url(self, ext_type: str, ext_id: int) -> str:

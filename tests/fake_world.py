@@ -102,22 +102,22 @@ def down():
 # ---------- поддельный 2ГИС ----------
 DGIS_ITEMS = [
     # то же заведение, что «Шины у Ашота» в OSM: тот же телефон, рядом — должно склеиться
-    {"id": "70000001000000001_abc", "name": "Шины у Ашота, шиномонтаж", "type": "branch",
+    {"id": "70000001000000001_abc", "name": "Шины у Ашота, шиномонтаж", "type": "branch", "_has_site": False,
      "address_name": "Тулака, 3", "point": {"lat": 48.6905, "lon": 44.4805},
      "dates": {"updated_at": RECENT},
      "contact_groups": [{"contacts": [
          {"type": "phone", "value": "+79001234567", "text": "+7 900 123-45-67"},
          {"type": "whatsapp", "value": "79001234567", "url": "https://wa.me/79001234567", "text": "WhatsApp"}]}]},
     # есть в OSM как «Шиномонтаж Колесо» рядом — при ключе без контактов возьмёт контакты из OSM
-    {"id": "70000001000000003", "name": "Шиномонтаж Колесо, шиномонтажная мастерская", "type": "branch",
+    {"id": "70000001000000003", "name": "Шиномонтаж Колесо, шиномонтажная мастерская", "type": "branch", "_has_site": False,
      "point": {"lat": 48.7101, "lon": 44.5201}, "dates": {"updated_at": RECENT},
      "contact_groups": [{"contacts": [{"type": "phone", "value": "+78442112233"}]}]},
     # нет ни в OSM, ни контактов → «проверить вручную» при ключе без контактов
-    {"id": "70000001000000005", "name": "Резина Плюс, шинный центр", "type": "branch",
+    {"id": "70000001000000005", "name": "Резина Плюс, шинный центр", "type": "branch", "_has_site": False,
      "point": {"lat": 48.90, "lon": 44.70}, "dates": {"updated_at": RECENT},
      "contact_groups": [{"contacts": [{"type": "phone", "value": "+78442999999"}]}]},
     # новое заведение: только VK в поле «сайт» и Telegram → «создание сайта»
-    {"id": "70000001000000002", "name": "Колесо 34", "type": "branch",
+    {"id": "70000001000000002", "name": "Колесо 34", "type": "branch", "_has_site": True,
      "address": {"components": [{"type": "street_number", "street": "Ленина", "number": "10"}]},
      "point": {"lat": 48.73, "lon": 44.50}, "dates": {"updated_at": RECENT},
      "contact_groups": [{"contacts": [
@@ -136,7 +136,8 @@ def dgis_region(q: str, key: str):
 
 
 @fake.get("/2gis/3.0/items")
-def dgis_items(q: str, region_id: int, key: str, page: int = 1, page_size: int = 20, fields: str = ""):
+def dgis_items(q: str, region_id: int, key: str, page: int = 1, page_size: int = 20, fields: str = "",
+               has_site: str = ""):
     CALLS["2gis"] = CALLS.get("2gis", 0) + 1
     if key == "bad":
         return {"meta": {"code": 403, "error": {"type": "keyIsNotActive", "message": "Ключ не активен"}}}
@@ -148,7 +149,9 @@ def dgis_items(q: str, region_id: int, key: str, page: int = 1, page_size: int =
                                                 "message": "Length of parameter 'page' should be from 1 to 5"}}}
     if page > 1:
         return {"meta": {"code": 404, "error": {"type": "itemNotFound", "message": "Results not found"}}}
-    items = [dict(i) for i in DGIS_ITEMS]
+    items = [{k: v for k, v in i.items() if k != "_has_site"} for i in DGIS_ITEMS
+             if not has_site or i["_has_site"] == (has_site == "true")]
+    CALLS.setdefault("has_site", []).append(has_site)
     if key == "nocontacts":
         for i in items:
             i.pop("contact_groups", None)

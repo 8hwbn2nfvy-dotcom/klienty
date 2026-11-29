@@ -437,16 +437,18 @@ PAGES.list = () => {
   function rowHtml(p, i) {
     const cats = cache.catalog.categories, st = cache.catalog.statuses;
     const badge = p.status === "new" ? "" : `<span class="badge ${p.status}">${esc(st[p.status])}</span>`;
+    const nosite = p.site_on_map === "no" ? '<span class="badge nosite" title="2ГИС отметил: в карточке нет сайта">в 2ГИС без сайта</span>' : "";
     const stale = p.stale ? `<span class="badge stale" title="Запись на карте давно не обновлялась">${p.source_updated_at ? "карта " + p.source_updated_at.slice(0, 4) : "старая запись"}</span>` : "";
     const taken = workMode && p.status_at ? "этап с " + new Date(p.status_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : "";
     const addr = [taken, workMode ? p.niche_title : "", p.city_title, [p.street, p.housenumber].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
     const contacts = [];
     if (p.category === "manual") contacts.push('<span class="muted">контакты — в карточке 2ГИС</span>');
+    else if (!p.phone && p.contacts_url) contacts.push(`<a href="${esc(p.contacts_url)}" target="_blank" rel="noopener">Контакты в 2ГИС</a>`);
     else if (p.phone) contacts.push(`<a href="tel:${esc(p.phone.replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>${p.more_phones ? `<span class="muted">+${p.more_phones}</span>` : ""}`);
     for (const l of p.links) contacts.push(`<a href="${esc(l.url)}" target="_blank" rel="noopener nofollow">${esc(l.label)}</a>`);
     if (p.no_site_on_map) contacts.push(`<a class="find-site" href="${esc(p.find_site_url)}" target="_blank" rel="noopener">Найти сайт?</a>`);
     return `<li class="row${p.status === "skipped" ? " is-skipped" : ""}" tabindex="0" data-id="${p.id}" style="animation-delay:${Math.min(i, 25) * 40}ms">
-      <div class="row-name"><b>${esc(p.name)}${badge}${stale}</b>${addr ? `<small>${esc(addr)}</small>` : ""}
+      <div class="row-name"><b>${esc(p.name)}${badge}${nosite}${stale}</b>${addr ? `<small>${esc(addr)}</small>` : ""}
         <span class="row-contacts">${contacts.length ? contacts.join("") : '<span class="muted">контактов на карте нет</span>'}</span></div>
       <span class="cat">${esc(cats[p.category] || "")}</span>
       ${p.category === "manual"
@@ -737,7 +739,7 @@ PAGES.list = () => {
       <p class="muted">${esc(p.city_title)}, ${esc(addr)}</p>
       <p><b>${esc(cats[p.category] || "")}</b> · ${manual ? "без оценки" : `оценка <b>${p.score}</b> из 100`} · статус: <b id="pc-status">${esc(st[p.status])}</b></p>
       <section class="pc-sec"><h3>Связаться</h3>${manual ? "<p class='muted'>2ГИС не отдал контакты, в OpenStreetMap этого заведения нет — смотри карточку в 2ГИС.</p>"
-        : contactButtons(p) || "<p class='muted'>На карте контактов нет.</p>"}${manual ? "" : fromOsm}
+        : contactButtons(p) || (p.source_title === "2ГИС" ? `<p><a class="btn full" href="${esc(p.object_url)}" target="_blank" rel="noopener">Открыть в 2ГИС: телефон и мессенджеры</a></p><p class="muted small">2ГИС не отдаёт контакты бесплатному ключу, в OpenStreetMap их нет.</p>` : "<p class='muted'>На карте контактов нет.</p>")}${manual ? "" : fromOsm}
         <p class="contact-ask" id="contact-ask" hidden></p></section>
 
       ${siteBlock(p)}
@@ -830,12 +832,16 @@ PAGES.list = () => {
 
   // «На карте сайта нет — проверь»: поиск в Яндексе и поле для адреса, если сайт нашёлся
   function siteBlock(p) {
+    if (p.site_on_map === "no" && !p.website && !p.website_manual) {
+      return `<section class="pc-sec site-box ok"><h3>Сайта нет — проверено 2ГИС</h3>
+        <p>В карточке 2ГИС у заведения нет сайта: это отметка самой карты, не догадка агента.</p></section>`;
+    }
     const noSite = !p.website && ["site", "card", "manual"].includes(p.category);
     const manual = p.website_manual
       ? `<p class="muted small">Адрес сайта вписан тобой: ${esc(p.website_manual)}.</p>` : "";
     if (!noSite && !p.website_manual) return "";
     return `<section class="pc-sec site-box"><h3>Есть ли у них сайт?</h3>
-      ${noSite ? `<p>На карте сайт не указан, но он может быть. Проверь за минуту:</p>
+      ${noSite ? `<p>${p.site_on_map === "yes" ? "В 2ГИС у них сайт есть, но адрес закрыт бесплатным ключом. Найди его и проверь, не старый ли:" : "На карте сайт не указан, но он может быть. Проверь за минуту:"}</p>
       <p><a class="btn ghost full" href="${esc(p.find_site_url)}" target="_blank" rel="noopener">Найти сайт в Яндексе</a></p>` : manual}
       <form class="site-form" data-id="${p.id}">
         <label for="site-url">${p.website_manual ? "Другой адрес сайта" : "Нашёл сайт — впиши адрес"}</label>

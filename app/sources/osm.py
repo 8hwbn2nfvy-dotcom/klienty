@@ -190,7 +190,7 @@ class OsmSource(Source):
     def object_url(self, ext_type: str, ext_id: int) -> str:
         return f"https://www.openstreetmap.org/{ext_type}/{ext_id}"
 
-    async def search(self, niche: Niche, city: City) -> SearchResult:
+    async def search(self, niche: Niche, city: City, want: dict | None = None) -> SearchResult:
         geo = await geocode(city)
         center = (geo["lat"], geo["lon"])
         fresh = fetch_one("""SELECT place_ids FROM source_fetches WHERE source = 'osm' AND niche = %s AND city = %s
@@ -210,4 +210,5 @@ def _from_row(r: dict) -> FoundPlace:
                       phones=list(r["phones"]), website=r["website"], channels=list(r["channels"]),
                       updated_at=r.get("source_updated_at"),
                       # из кэша: контакты, взятые из OSM, — не свои; своих у записи 2ГИС нет
-                      contacts_known=r.get("contacts_known", True) and r.get("contacts_from", "") == "")
+                      contacts_known=r.get("contacts_known", True) and r.get("contacts_from", "") == "",
+                      site_on_map=r.get("site_on_map", ""))

@@ -384,6 +384,9 @@ span.tile.skel { display: block; cursor: default; animation: shimmer 1.3s linear
 .row-contacts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 15px; }
 .row-contacts a { display: inline-flex; align-items: center; min-height: 32px; color: var(--red); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .row-contacts a:hover { text-decoration: underline; }
+.badge.nosite { background: var(--ok-soft); color: var(--ok); }
+.site-box.ok { background: var(--ok-soft); }
+.site-box.ok h3 { color: var(--ok); }
 .badge.stale { background: var(--warn-soft); color: var(--warn); }
 #cancel-btn { margin-top: -4px; }
 

@@ -150,7 +150,7 @@ def test_interrupted_jobs_marked_on_restart(client):
 def test_migrations_are_recorded(client):
     from app.db import fetch_all
     names = [r["name"] for r in fetch_all("SELECT name FROM schema_migrations")]
-    assert names == ["001_init.sql", "002_multi_niche_city.sql", "003_cancel_history_freshness.sql", "004_refresh_map_cache.sql", "005_2gis.sql", "006_contacts_known.sql", "007_website_manual.sql", "008_contact_log.sql"]
+    assert names == ["001_init.sql", "002_multi_niche_city.sql", "003_cancel_history_freshness.sql", "004_refresh_map_cache.sql", "005_2gis.sql", "006_contacts_known.sql", "007_website_manual.sql", "008_contact_log.sql", "009_site_on_map.sql"]
     from app.migrate import migrate
     assert migrate() == []
 
@@ -268,13 +268,16 @@ def test_2gis_without_contacts_intermediate_mode(client, monkeypatch):
     ashot = places["Шины у Ашота, шиномонтаж"]  # пара в OSM есть по названию рядом
     assert ashot["category"] == "card" and ashot["phone"]
     plus = places["Резина Плюс, шинный центр"]
-    assert plus["category"] == "manual" and plus["score"] == 0 and plus["links"] == [] and plus["phone"] == ""
-    assert places["Колесо 34"]["category"] == "manual"  # без контактов и без пары в OSM
+    # 2ГИС сам отметил «сайта нет»: это визитка, контакты — в карточке 2ГИС
+    assert plus["category"] == "card" and plus["site_on_map"] == "no" and plus["phone"] == ""
+    assert plus["contacts_url"].startswith("https://2gis.ru/firm/") and plus["no_site_on_map"] is False
+    assert places["Колесо 34"]["category"] == "manual"  # в 2ГИС сайт есть, адрес закрыт
     # повтор в те же сутки берёт 2ГИС из кэша — «проверить вручную» должно остаться
     job2 = wait_job(client, client.post("/api/search").json()["job_id"])
     assert job2["status"] == "done" and "сохранённого поиска" in job2["message"]
     places2 = {p["name"]: p for p in client.get("/api/places").json()["places"]}
-    assert places2["Резина Плюс, шинный центр"]["category"] == "manual"
+    assert places2["Резина Плюс, шинный центр"]["category"] == "card"
+    assert places2["Колесо 34"]["category"] == "manual"
     assert places2["Шиномонтаж Колесо, шиномонтажная мастерская"]["category"] == "site"
 
 
@@ -434,3 +437,18 @@ def test_amount_is_a_hard_cap_with_manual(client, monkeypatch):
                                       "categories": ["site", "card", "upgrade", "manual"]})
     job = wait_job(client, client.post("/api/search").json()["job_id"])
     assert job["status"] == "done" and job["result_count"] <= 5
+
+
+def test_2gis_asks_only_for_places_without_site(client, fake_server, monkeypatch):
+    """«Что ищу»: сайт и визитка → у 2ГИС спрашиваются только заведения без сайта в карточке."""
+    login(client)
+    from app import config
+    monkeypatch.setattr(config, "DGIS_API_KEY", "nocontacts")
+    client.put("/api/settings", json={"sources": {"osm": False, "2gis": True}, "categories": ["site", "card"]})
+    fake_server.CALLS["has_site"] = []
+    job = wait_job(client, client.post("/api/search").json()["job_id"])
+    assert job["status"] == "done", job
+    assert set(fake_server.CALLS["has_site"]) == {"false"}  # «с сайтом» не спрашивали — лимит не тратится
+    places = client.get(f"/api/jobs/{job['id']}/places").json()["places"]
+    assert places and all(p["site_on_map"] == "no" for p in places)
+    assert "Колесо 34" not in {p["name"] for p in places}

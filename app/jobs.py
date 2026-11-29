@@ -92,8 +92,8 @@ def _upsert_places(found: list[FoundPlace], niche_id: str, city_id: str) -> list
         for p in found:
             row = c.execute("""
                 INSERT INTO places(source, ext_type, ext_id, niches, city, name, street, housenumber, lat, lon,
-                                   phones, website, channels, source_updated_at, contacts_known)
-                VALUES (%s, %s, %s, ARRAY[%s], %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   phones, website, channels, source_updated_at, contacts_known, site_on_map)
+                VALUES (%s, %s, %s, ARRAY[%s], %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (source, ext_type, ext_id) DO UPDATE SET
                     niches = (SELECT array_agg(DISTINCT x) FROM unnest(places.niches || EXCLUDED.niches) x),
                     city = EXCLUDED.city, name = EXCLUDED.name, street = EXCLUDED.street,
@@ -101,6 +101,7 @@ def _upsert_places(found: list[FoundPlace], niche_id: str, city_id: str) -> list
                     phones = EXCLUDED.phones, channels = EXCLUDED.channels,
                     source_updated_at = COALESCE(EXCLUDED.source_updated_at, places.source_updated_at),
                     contacts_known = EXCLUDED.contacts_known, contacts_from = '',
+                    site_on_map = CASE WHEN EXCLUDED.site_on_map <> '' THEN EXCLUDED.site_on_map ELSE places.site_on_map END,
                     -- сайт, вписанный владельцем, важнее карты; сменился сайт → старая проверка не про него
                     site_check = CASE WHEN places.website_manual <> '' OR places.website = EXCLUDED.website
                                       THEN places.site_check END,
@@ -110,7 +111,7 @@ def _upsert_places(found: list[FoundPlace], niche_id: str, city_id: str) -> list
                     updated_at = now()
                 RETURNING id""",
                 (p.source, p.ext_type, p.ext_id, niche_id, city_id, p.name, p.street, p.housenumber, p.lat, p.lon,
-                 p.phones, p.website, Jsonb(p.channels), p.updated_at, p.contacts_known)).fetchone()
+                 p.phones, p.website, Jsonb(p.channels), p.updated_at, p.contacts_known, p.site_on_map)).fetchone()
             ids.append(row["id"])
     return ids
 
@@ -168,6 +169,10 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
         center: tuple[float, float] | None = None
         data_dates: list = []
         notes: list[str] = []
+        # что спрашивать у карт с фильтром «есть сайт» (2ГИС): без сайта — для сайта и визитки,
+        # с сайтом — для доработки и «проверить вручную»
+        jc = list(job["categories"])
+        want = {"no_site": bool({"site", "card"} & set(jc)), "with_site": bool({"upgrade", "manual"} & set(jc))}
         helper_ids: list[int] = []  # записи OSM, нужные только как источник контактов для 2ГИС
         failed: list[tuple[str, str, str, str, bool]] = []  # (карта, ниша, город, причина, помощник)
         plan = list(job["sources"])
@@ -181,7 +186,7 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
             for city in cities:
                 for niche in niches:
                     try:
-                        res = await src.search(niche, city)
+                        res = await src.search(niche, city, want)
                     except SourceError as e:
                         # одна пара не ответила — остальные продолжаем; если не ответило всё, ошибка ниже
                         failed.append((src.title, niche.title, city.title, str(e), helper))
@@ -194,7 +199,7 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
                     if res.from_cache:
                         cached.append(f"{niche.title} · {city.title}")
                     else:
-                        await db(_save_fetch, source_id, niche.id, city.id, got)
+                        await db(_save_fetch, source_id, res.cache_key or niche.id, city.id, got)
                     if helper:
                         helper_ids += got
                         continue
@@ -256,7 +261,9 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
         scored = [c for c in cats if c in scoring.SCORED]
         # сначала те, кого ещё не показывали; не хватает — добавляются показанные раньше, но не тронутые
         best = await db(fetch_all, """SELECT id, shown_at FROM places WHERE id = ANY(%s) AND category = ANY(%s)
-                                      AND status = 'new' ORDER BY (shown_at IS NOT NULL), score DESC, name LIMIT %s""",
+                                      AND status = 'new'
+                                      ORDER BY (shown_at IS NOT NULL), score DESC, source_updated_at DESC NULLS LAST, name
+                                      LIMIT %s""",
                         (ids, scored, job["amount"])) if scored else []
         manual = []
         room = job["amount"] - len(best)  # «Количество» — общий потолок: сначала с оценкой, остаток — вручную

@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from datetime import datetime
@@ -27,6 +28,7 @@ from app.sources.base import FoundPlace, SearchResult, Source, SourceError
 
 log = logging.getLogger("klienty.2gis")
 REFRESH_HOURS = 24
+RETRY_PAUSES = (3, 10)  # паузы перед повтором при обрыве сети
 FIELDS = "items.point,items.address,items.contact_groups,items.dates,items.rubrics"
 
 # тип контакта 2ГИС → (вид канала, подпись) как в app/contacts.py
@@ -60,14 +62,21 @@ def used_last_30_days() -> int:
 
 async def _get(path: str, params: dict) -> dict:
     """Один запрос к 2ГИС. Возвращает result; «ничего не найдено» — пустой result."""
-    await limiter.wait("2gis")
-    try:
-        async with _client() as cl:
-            r = await cl.get(config.DGIS_URL + path, params={**params, "key": config.DGIS_API_KEY})
-    except httpx.TimeoutException as e:
-        raise SourceError("2ГИС не ответил вовремя. Попробуй через пару минут.") from e
-    except httpx.HTTPError as e:
-        raise SourceError(f"2ГИС недоступен: {e.__class__.__name__}. Попробуй через пару минут.") from e
+    r = None
+    for attempt, pause in enumerate((0, *RETRY_PAUSES)):  # обрыв сети — повторяем, не сдаёмся сразу
+        if pause:
+            await asyncio.sleep(pause)
+        await limiter.wait("2gis")
+        try:
+            async with _client() as cl:
+                r = await cl.get(config.DGIS_URL + path, params={**params, "key": config.DGIS_API_KEY})
+            break
+        except httpx.TimeoutException as e:
+            if attempt == len(RETRY_PAUSES):
+                raise SourceError("2ГИС не ответил вовремя (пробовал 3 раза). Попробуй через пару минут.") from e
+        except httpx.HTTPError as e:
+            if attempt == len(RETRY_PAUSES):
+                raise SourceError(f"2ГИС недоступен: {e.__class__.__name__} (пробовал 3 раза). Попробуй через пару минут.") from e
     try:
         data = r.json()
     except ValueError as e:
@@ -198,8 +207,10 @@ class DgisSource(Source):
 
     page_size = config.DGIS_PAGE_SIZE
 
-    async def _page(self, niche: Niche, rid: int, page: int) -> dict:
+    async def _page(self, niche: Niche, rid: int, page: int, has_site: str | None = None) -> dict:
         params = {"q": niche.search_text, "region_id": rid, "type": "branch", "fields": FIELDS, "page": page}
+        if has_site:
+            params["has_site"] = has_site
         try:
             return await _get("/3.0/items", {**params, "page_size": self.page_size})
         except SourceError as e:
@@ -210,29 +221,46 @@ class DgisSource(Source):
             DgisSource.page_size = 10
             return await _get("/3.0/items", {**params, "page_size": 10})
 
-    async def search(self, niche: Niche, city: City) -> SearchResult:
+    async def search(self, niche: Niche, city: City, want: dict | None = None) -> SearchResult:
+        """Две выборки по фильтру 2ГИС has_site: «без сайта» (нужны для создания сайта и визитки)
+        и «с сайтом» (для доработки; адрес без платных контактов закрыт). Делается только нужная."""
+        want = want or {"no_site": True, "with_site": True}
+        variants = [v for v, on in (("no", want.get("no_site")), ("yes", want.get("with_site"))) if on] or ["no"]
+        key = f"{niche.id}#{'+'.join(variants)}"
         fresh = fetch_one("""SELECT place_ids FROM source_fetches WHERE source = '2gis' AND niche = %s AND city = %s
-                             AND fetched_at > now() - make_interval(hours => %s)""", (niche.id, city.id, REFRESH_HOURS))
+                             AND fetched_at > now() - make_interval(hours => %s)""", (key, city.id, REFRESH_HOURS))
         if fresh is not None:
             from app.sources.osm import _from_row  # одна функция «строка базы → FoundPlace»
             rows = fetch_all("SELECT * FROM places WHERE id = ANY(%s)", (fresh["place_ids"],))
-            return SearchResult([_from_row(r) for r in rows], None, from_cache=True)
+            return SearchResult([_from_row(r) for r in rows], None, from_cache=True, cache_key=key)
 
         rid = await region_id(city)
+        places: list[FoundPlace] = []
+        notes: list[str] = []
+        for v in variants:
+            got, note = await self._fetch(niche, city, rid, v)
+            places += [p for p in got if all(p.ext_id != q.ext_id for q in places)]
+            if note:
+                notes.append(note)
+        return SearchResult(places, None, from_cache=False, data_at=None, note=" ".join(notes), cache_key=key)
+
+    async def _fetch(self, niche: Niche, city: City, rid: int, variant: str) -> tuple[list[FoundPlace], str]:
+        """Постранично одна выборка: variant 'no' — без сайта, 'yes' — с сайтом."""
         places: list[FoundPlace] = []
         total = None
         page = 0
         note = ""
+        what = "без сайта" if variant == "no" else "с сайтом"
         while len(places) < config.DGIS_MAX_RESULTS:
             page += 1
             try:
-                res = await self._page(niche, rid, page)
+                res = await self._page(niche, rid, page, has_site="false" if variant == "no" else "true")
             except SourceError as e:
                 # демо-ключ: «Length of parameter 'page' should be from 1 to 5» — дальше страниц нет
                 if "'page'" not in str(e) or page == 1:
                     raise
-                note = (f"2ГИС с этим ключом отдаёт не больше {len(places)} заведений на запрос "
-                        f"(«{niche.title} · {city.title}»: всего в 2ГИС {total}). Платный ключ снимает ограничение.")
+                note = (f"2ГИС с этим ключом отдаёт не больше {len(places)} заведений {what} на запрос "
+                        f"(«{niche.title} · {city.title}»: всего {what} в 2ГИС {total}). Платный ключ снимает ограничение.")
                 log.info("2gis: page limit reached at page %s: %s", page, e)
                 break
             items = res.get("items") or []
@@ -240,12 +268,11 @@ class DgisSource(Source):
             for it in items:
                 p = normalize(it)
                 if p:
+                    p.site_on_map = variant
                     places.append(p)
             if not items or len(items) < self.page_size or (total is not None and page * self.page_size >= total):
                 break
-        if total and total > len(places):
-            log.info("2gis: %s in %s has %s results, took first %s", niche.id, city.id, total, len(places))
-        return SearchResult(places, None, from_cache=False, data_at=None, note=note)
+        return places, note
 
     async def check(self) -> dict:
         if not self.available:

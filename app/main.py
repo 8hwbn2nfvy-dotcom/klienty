@@ -331,7 +331,8 @@ def job_places(job_id: int, request: Request):
     if not job:
         raise HTTPException(404, "Такого поиска нет.")
     rows = fetch_all("""SELECT * FROM places WHERE id = ANY(%s)
-                        ORDER BY (category = 'manual'), score DESC, name""", (list(job["result_ids"] or []),))
+                        ORDER BY (category = 'manual'), score DESC, source_updated_at DESC NULLS LAST, name""",
+                     (list(job["result_ids"] or []),))
     many_cities = len(set(r["city"] for r in rows)) > 1
     return {"job": _job_payload(job),
             "places": [_place_brief(r) | ({"city_title": _titles([r["city"]], catalog.city)} if many_cities else {})
@@ -357,7 +358,10 @@ def _place_brief(r: dict) -> dict:
             "status": r["status"], "street": r["street"], "housenumber": r["housenumber"],
             "phone": (r["phones"] or [""])[0], "links": [{"label": c["label"], "url": c["url"]} for c in links],
             "more_phones": max(len(r["phones"] or []) - 1, 0),
-            "no_site_on_map": not r["website"] and r["category"] in ("site", "card"),
+            # «Найти сайт?» — только если карта сама не подтвердила, что сайта нет
+            "no_site_on_map": not r["website"] and r["category"] in ("site", "card") and r["site_on_map"] != "no",
+            "site_on_map": r["site_on_map"],
+            "contacts_url": f"https://2gis.ru/firm/{r['ext_id']}" if r["source"] == "2gis" and not r["phones"] else "",
             "find_site_url": "https://yandex.ru/search/?text=" + quote(f"{r['name']} {_titles([r['city']], catalog.city)} сайт"),
             "stale": is_stale(r),
             "source_updated_at": r["source_updated_at"].date().isoformat() if r["source_updated_at"] else None}
@@ -371,7 +375,8 @@ def list_places(request: Request):
     ensure_db()
     s = store.get_all()
     rows = fetch_all("""SELECT * FROM places WHERE city = ANY(%s) AND niches && %s AND shown_at IS NOT NULL
-                        AND category = ANY(%s) AND merged_into IS NULL ORDER BY score DESC, name""", (s["cities"], s["niches"], s["categories"]))
+                        AND category = ANY(%s) AND merged_into IS NULL
+                        ORDER BY score DESC, source_updated_at DESC NULLS LAST, name""", (s["cities"], s["niches"], s["categories"]))
     many_cities = len(s["cities"]) > 1
     return {"places": [_place_brief(r) | ({"city_title": _titles([r["city"]], catalog.city)} if many_cities else {})
                        for r in rows],
@@ -416,7 +421,7 @@ def _card(r: dict) -> dict:
             "website": r["website"], "channels": r["channels"], "site_check": r["site_check"],
             "score_parts": r["score_parts"], "offer": offer,
             "contacts_known": r["contacts_known"], "contacts_from": r["contacts_from"],
-            "website_manual": r["website_manual"],
+            "website_manual": r["website_manual"], "site_on_map": r["site_on_map"],
             "find_site_url": "https://yandex.ru/search/?text=" + quote(f"{r['name']} {c.title if c else ''} сайт"),
             "object_url": src.object_url(r["ext_type"], r["ext_id"]) if src else "",
             "source_title": src.title if src else r["source"], "attribution": src.attribution if src else ""}
