@@ -55,6 +55,9 @@ async def overpass(request: Request):
     CALLS["overpass"] += 1
     form = await request.form()
     assert "area(id:3603374767)" in form["data"] and "out center meta" in form["data"]
+    if '"leisure"="dance"' in form["data"]:  # «школа танцев»: сервер всегда перегружен
+        CALLS["dance_504"] = CALLS.get("dance_504", 0) + 1
+        return JSONResponse({"error": "busy"}, status_code=504)
     if '"car_wash"' in form["data"]:
         await asyncio.sleep(8)  # медленный запрос — для проверки отмены
     return JSONResponse({"osm3s": {"timestamp_osm_base": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},

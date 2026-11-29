@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from datetime import datetime, timezone
@@ -111,6 +112,21 @@ def normalize(el: dict) -> FoundPlace | None:
 
 
 async def _overpass(query: str) -> tuple[list[dict], datetime | None]:
+    """Несколько кругов по серверам Overpass с паузами: перегрузка (504) у них обычно проходит за минуту."""
+    problems: list[str] = []
+    for attempt, pause in enumerate([0, *config.OVERPASS_RETRY_PAUSES]):
+        if pause:
+            log.info("overpass: all servers failed, round %s in %ss", attempt + 1, pause)
+            await asyncio.sleep(pause)
+        try:
+            return await _overpass_round(query)
+        except SourceError as e:
+            problems.append(str(e))
+    raise SourceError(problems[-1].replace(". Попробуй через пару минут.", "")
+                      + f" (пробовал {len(problems)} раза с паузами). Попробуй через несколько минут.")
+
+
+async def _overpass_round(query: str) -> tuple[list[dict], datetime | None]:
     """Пробует серверы Overpass по очереди. Возвращает (объекты, дата данных сервера).
 
     Ответ сервера, чьи данные старше OVERPASS_MAX_LAG_DAYS, откладывается про запас:

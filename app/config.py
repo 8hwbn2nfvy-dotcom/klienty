@@ -17,6 +17,7 @@ def _env(name: str, default: str = "") -> str:
 
 DATABASE_URL = _env("DATABASE_URL")
 OVERPASS_MAX_LAG_DAYS = 7
+OVERPASS_RETRY_PAUSES = (10, 30)  # если ни один сервер не ответил — ещё круг через 10 с, потом через 30 с
 # 2ГИС: ключ из Менеджера Платформы (platform.2gis.ru). Пусто — 2ГИС нельзя включить.
 DGIS_API_KEY = _env("DGIS_API_KEY")
 DGIS_URL = _env("DGIS_URL", "https://catalog.api.2gis.com")

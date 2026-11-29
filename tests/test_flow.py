@@ -406,3 +406,31 @@ def test_contact_log_and_channel_stats(client):
     assert client.delete(f"/api/contact-log/{e2}").status_code == 404
     assert "call" not in {c["channel"] for c in client.get("/api/contact-log/stats").json()["channels"]}
     assert client.post(f"/api/contact-log/{e1}/answer", json={"answered": None}).json()["contact_log"][0]["answered"] is None
+
+
+def test_one_failing_pair_does_not_kill_search(client, fake_server, monkeypatch):
+    login(client)
+    from app import config
+    monkeypatch.setattr(config, "OVERPASS_RETRY_PAUSES", (0, 0))
+    # без зеркала с устаревшими данными: иначе агент возьмёт их про запас вместо ошибки
+    monkeypatch.setattr(config, "OVERPASS_URLS", [u for u in config.OVERPASS_URLS if "stale" not in u])
+    client.put("/api/settings", json={"niches": ["tyres", "dance"]})
+    before = fake_server.CALLS.get("dance_504", 0)
+    job = wait_job(client, client.post("/api/search").json()["job_id"])
+    assert job["status"] == "done", job
+    assert "Не удалось получить с карты: Школа танцев · Волгоград" in job["message"]
+    assert fake_server.CALLS["dance_504"] - before == 3  # три круга
+    assert job["result_count"] > 0
+    client.put("/api/settings", json={"niches": ["dance"]})
+    job = wait_job(client, client.post("/api/search").json()["job_id"])
+    assert job["status"] == "error" and "пробовал 3 раза" in job["error"]
+
+
+def test_amount_is_a_hard_cap_with_manual(client, monkeypatch):
+    login(client)
+    from app import config
+    monkeypatch.setattr(config, "DGIS_API_KEY", "nocontacts")
+    client.put("/api/settings", json={"sources": {"osm": False, "2gis": True}, "amount": 5,
+                                      "categories": ["site", "card", "upgrade", "manual"]})
+    job = wait_job(client, client.post("/api/search").json()["job_id"])
+    assert job["status"] == "done" and job["result_count"] <= 5

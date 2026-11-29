@@ -169,6 +169,7 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
         data_dates: list = []
         notes: list[str] = []
         helper_ids: list[int] = []  # записи OSM, нужные только как источник контактов для 2ГИС
+        failed: list[tuple[str, str, str, str, bool]] = []  # (карта, ниша, город, причина, помощник)
         plan = list(job["sources"])
         if "2gis" in plan and "osm" not in plan:
             plan.append("osm")
@@ -179,7 +180,12 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
                 raise SourceError(f"Источник «{source_id}» недоступен.")
             for city in cities:
                 for niche in niches:
-                    res = await src.search(niche, city)
+                    try:
+                        res = await src.search(niche, city)
+                    except SourceError as e:
+                        # одна пара не ответила — остальные продолжаем; если не ответило всё, ошибка ниже
+                        failed.append((src.title, niche.title, city.title, str(e), helper))
+                        continue
                     got = await db(_upsert_places, res.places, niche.id, city.id)
                     if res.data_at:
                         data_dates.append(res.data_at)
@@ -204,6 +210,9 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
                     await db(_update, job_id, found=len(ids), points=points,
                              center=list(center) if center else None,
                              map_data_at=min(data_dates) if data_dates else None)
+        main_failed = [f for f in failed if not f[4]]
+        if not ids and main_failed:
+            raise SourceError(main_failed[0][3])
         if not ids:
             what = ", ".join(n.title for n in niches)
             where = ", ".join(c.title for c in cities)
@@ -250,12 +259,12 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
                                       AND status = 'new' ORDER BY (shown_at IS NOT NULL), score DESC, name LIMIT %s""",
                         (ids, scored, job["amount"])) if scored else []
         manual = []
-        if "manual" in cats:
-            # без оценки сравнивать не с чем: отдельная квота того же размера, свежие записи 2ГИС первыми
+        room = job["amount"] - len(best)  # «Количество» — общий потолок: сначала с оценкой, остаток — вручную
+        if "manual" in cats and room > 0:
             manual = await db(fetch_all, """SELECT id, shown_at FROM places WHERE id = ANY(%s) AND category = 'manual'
                                             AND status = 'new'
                                             ORDER BY (shown_at IS NOT NULL), source_updated_at DESC NULLS LAST, name
-                                            LIMIT %s""", (ids, job["amount"]))
+                                            LIMIT %s""", (ids, room))
         best = list(best) + list(manual)
         best_ids = [r["id"] for r in best]
         fresh = sum(1 for r in best if r["shown_at"] is None)
@@ -275,6 +284,11 @@ async def _work(job_id: int, finishing: _Finishing) -> None:
             msg += f" Новых в списке: {fresh}."
         if notes:
             msg += " " + " ".join(notes)
+        if main_failed:
+            msg += (" Не удалось получить с карты: " + ", ".join(f"{n} · {c} ({s})" for s, n, c, _, _ in main_failed)
+                    + " — сервер карты перегружен, нажми «Найти клиентов» ещё раз через пару минут.")
+        if any(f[4] for f in failed):
+            msg += " Контакты из OpenStreetMap подтянуть не удалось (сервер перегружен) — часть заведений ушла в «Проверить вручную»."
         if cached:
             msg += f" Из сохранённого поиска за последние сутки (карту заново не спрашивали): {', '.join(cached)}."
         await db(_update, job_id, status="done", stage="done", result_ids=best_ids, message=msg, finished_at=_now())
