@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Запись на тренировку — Стимул, фитнес-клуб</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<div class="badge-top">Макет</div>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true">С</span><span>Стимул<small>фитнес-клуб · Саратов</small></span></a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+    <nav class="nav" id="nav" aria-label="Главное меню">
+      <button class="nav-close" type="button" aria-label="Закрыть меню">×</button>
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="zapis.html" aria-current="page">Запись на тренировку</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<div class="scrim" aria-hidden="true"></div>
+<main id="main">
+<section class="sec">
+  <div class="wrap form-wrap">
+    <div class="reveal">
+      <span class="num">Запись</span>
+      <h2>Записаться на тренировку</h2>
+      <p class="hint" style="font-size:17px;margin:0 0 24px">Заполните все поля — администратор свяжется с вами и подтвердит время.</p>
+      <form class="form" method="get" action="spasibo.html">
+        <div class="field">
+          <label for="f-usluga">Занятие</label>
+          <select id="f-usluga" required>
+            <option value="">Выберите занятие</option>
+            <option>[вставить список услуг]</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-data">Желаемая дата</label>
+          <input id="f-data" type="date" required>
+        </div>
+        <div class="field">
+          <label for="f-imya">Имя</label>
+          <input id="f-imya" type="text" autocomplete="given-name" required>
+        </div>
+        <div class="field">
+          <label for="f-tel">Телефон</label>
+          <input id="f-tel" type="tel" autocomplete="tel" inputmode="tel" required pattern="(\D*\d){10,}\D*" title="Введите номер телефона: не меньше 10 цифр">
+          <span class="hint">Не меньше 10 цифр, с кодом города или оператора</span>
+        </div>
+        <button class="btn btn-acc" type="submit">Отправить заявку</button>
+      </form>
+    </div>
+    <aside class="card reveal">
+      <h3>Куда приходить</h3>
+      <p>Саратов, Тельмана улица, 150Б</p>
+      <p>Часы работы: <span class="stub">[вставить часы работы]</span></p>
+      <p>Телефон: <span class="stub">[вставить телефон]</span></p>
+      <div class="btns" style="margin-top:16px">
+        <a class="btn btn-line" href="https://2gis.ru/firm/6052240280367886" target="_blank" rel="noopener">Открыть на карте</a>
+      </div>
+    </aside>
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <strong>Стимул, фитнес-клуб</strong><br>
+      Саратов, Тельмана улица, 150Б
+    </div>
+    <nav aria-label="Страницы сайта">
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="zapis.html">Запись на тренировку</a></li>
+        <li><a href="https://2gis.ru/firm/6052240280367886" target="_blank" rel="noopener">Открыть на карте</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Записаться — Спарта, фитнес-клуб, Саратов</title>
+<meta name="description" content="Заявка в фитнес-клуб «Спарта», Саратов.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="badge">Макет</div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true"></span><span>Спарта<small>фитнес-клуб</small></span></a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+    <nav class="nav" id="nav" aria-label="Основное меню">
+      <button class="nav-close" type="button" aria-label="Закрыть меню">×</button>
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="zayavka.html" aria-current="page">Записаться</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<div class="scrim" aria-hidden="true"></div>
+<main>
+<section class="sec">
+  <div class="wrap">
+    <span class="sec-num">Заявка</span>
+    <h2>Записаться в «Спарту»</h2>
+    <p class="lead">Заполните все поля. Клуб свяжется с вами по указанному телефону.</p>
+    <form class="form" method="get" action="spasibo.html">
+      <div class="field">
+        <label for="f-service">Занятие</label>
+        <select id="f-service" required>
+          <option value="" selected disabled>Выберите занятие</option>
+          <option value="1">[вставить список услуг]</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-date">Дата</label>
+        <input id="f-date" type="date" required>
+      </div>
+      <div class="field">
+        <label for="f-name">Имя</label>
+        <input id="f-name" type="text" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label for="f-phone">Телефон</label>
+        <input id="f-phone" type="tel" autocomplete="tel" inputmode="tel" required pattern="(\D*\d){10,}\D*" title="Введите номер телефона: не меньше 10 цифр">
+        <p class="hint">Не меньше 10 цифр.</p>
+      </div>
+      <button class="btn btn-hot" type="submit">Отправить заявку</button>
+    </form>
+  </div>
+</section>
+
+<section class="sec" id="kontakty" style="padding-top:0">
+  <div class="wrap">
+    <div class="c-card">
+      <dl>
+        <dt>Телефон</dt><dd><span class="ph">[вставить телефон]</span></dd>
+        <dt>Адрес</dt><dd>Саратов, Трнавская улица, 32/1</dd>
+        <dt>Часы работы</dt><dd><span class="ph">[вставить часы работы]</span></dd>
+      </dl>
+      <div class="c-actions">
+        <a class="btn btn-hot" href="https://2gis.ru/firm/70000001024895237" target="_blank" rel="noopener">Открыть на карте</a>
+        <button class="btn btn-line" type="button" data-copy-phone="" hidden>Скопировать телефон</button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true"></span><span>Спарта<small>фитнес-клуб</small></span></a>
+      <p>Саратов, Трнавская улица, 32/1</p>
+    </div>
+    <div>
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="zayavka.html" aria-current="page">Записаться</a></li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><a href="https://2gis.ru/firm/70000001024895237" target="_blank" rel="noopener">Открыть на карте</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap"><small>Данные о клубе: 2ГИС (© 2ГИС).</small></div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>

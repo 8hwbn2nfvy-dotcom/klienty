@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Запись на тренировку — Лето, фитнес-студия, Саратов</title>
+<meta name="description" content="Заявка на тренировку в студии «Лето», Саратов, Краснодарская улица, 9.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<div class="plashka">Макет</div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html"><span class="sun" aria-hidden="true"></span>Лето</a>
+    <button class="menu-btn" type="button" aria-controls="nav" aria-expanded="false">Меню</button>
+    <nav class="nav" id="nav" aria-label="Меню сайта">
+      <div class="nav-head"><span>Меню</span><button class="nav-close" type="button" aria-label="Закрыть меню">×</button></div>
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="zayavka.html" aria-current="page">Записаться</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<div class="scrim" hidden></div>
+<main id="main">
+  <section class="sec">
+    <div class="wrap split">
+      <div>
+        <p class="kicker">Заявка</p>
+        <h1 style="font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0 0 16px">Запись на тренировку</h1>
+        <p>Оставьте заявку — администратор студии свяжется с вами и подтвердит время.</p>
+        <p>Пробная тренировка: <span class="ph">[вставить условия пробной тренировки]</span></p>
+        <div class="btns"><a class="btn btn-line" href="index.html#kontakty">Контакты студии</a></div>
+      </div>
+      <form class="form reveal" method="get" action="spasibo.html">
+        <label>Услуга
+          <select required>
+            <option value="" selected disabled>Выберите занятие</option>
+            <option value="1">[вставить список услуг]</option>
+          </select>
+        </label>
+        <label>Дата
+          <input type="date" required>
+        </label>
+        <label>Имя
+          <input type="text" required autocomplete="name">
+        </label>
+        <label>Телефон
+          <input type="tel" required autocomplete="tel" pattern="(\D*\d){10,}\D*" title="Введите номер телефона: не меньше 10 цифр">
+          <span class="hint">Не меньше 10 цифр</span>
+        </label>
+        <button class="btn btn-sun" type="submit">Отправить заявку</button>
+      </form>
+    </div>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <b>Лето, фитнес-студия</b><br>
+      Саратов, Краснодарская улица, 9<br>
+      Телефон: <span class="ph">[вставить телефон]</span><br>
+      Часы работы: <span class="ph">[вставить часы работы]</span>
+    </div>
+    <ul aria-label="Страницы сайта">
+      <li><a href="index.html">Главная</a></li>
+      <li><a href="zayavka.html">Записаться</a></li>
+    </ul>
+    <div>
+      <a href="https://2gis.ru/firm/70000001018303611" target="_blank" rel="noopener">Открыть на карте 2ГИС</a><br>
+      Данные о компании: 2ГИС (© 2ГИС)
+    </div>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
