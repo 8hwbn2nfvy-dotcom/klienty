@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Запись на тренировку — Flex studio, Саратов</title>
+<meta name="description" content="Заявка на тренировку в студию растяжки и фитнеса Flex studio, Саратов.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="badge-mock">Макет</div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true">F</span>Flex studio</a>
+    <button class="menu-btn" type="button" aria-controls="nav" aria-expanded="false">Меню</button>
+    <nav class="nav" id="nav" aria-label="Меню сайта">
+      <div class="nav-head"><span>Меню</span><button class="nav-close" type="button" aria-label="Закрыть меню">×</button></div>
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="index.html#kontakty">Как добраться</a></li>
+        <li><a href="zapis.html" aria-current="page">Запись на тренировку</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<div class="scrim" hidden></div>
+<main>
+  <section class="sec" style="border-top:0">
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">Запись</span><h2>Заявка на тренировку</h2></div>
+      <p class="muted" style="max-width:36em">Выберите направление и удобную дату.</p>
+      <form class="form" method="get" action="spasibo.html">
+        <div class="field">
+          <label for="f-usluga">Услуга</label>
+          <select id="f-usluga" required>
+            <option value="">Выберите направление</option>
+            <option>Растяжка</option>
+            <option>Фитнес</option>
+          </select>
+          <p class="hint">Полный список: <span class="ph">[вставить список услуг]</span></p>
+        </div>
+        <div class="field">
+          <label for="f-date">Дата</label>
+          <input id="f-date" type="date" required>
+        </div>
+        <div class="field">
+          <label for="f-name">Имя</label>
+          <input id="f-name" type="text" autocomplete="name" required>
+        </div>
+        <div class="field">
+          <label for="f-tel">Телефон</label>
+          <input id="f-tel" type="tel" autocomplete="tel" inputmode="tel" required pattern="(\D*\d){10,}\D*" title="Введите номер телефона: не меньше 10 цифр">
+        </div>
+        <button class="btn btn-lime" type="submit">Отправить заявку</button>
+      </form>
+    </div>
+  </section>
+  <section class="sec sec-alt">
+    <div class="wrap reveal">
+      <h3>Адрес студии</h3>
+      <p>Саратов, Московская улица, 53 · Часы работы: <span class="ph">[вставить часы работы]</span></p>
+      <a class="btn btn-line" href="https://2gis.ru/firm/70000001039045049" target="_blank" rel="noopener">Открыть на карте</a>
+    </div>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <p><strong style="color:var(--text)">Flex studio, студия растяжки и фитнеса</strong></p>
+      <p>Саратов, Московская улица, 53</p>
+      <p>Телефон: <span class="ph">[вставить телефон]</span><br>Часы работы: <span class="ph">[вставить часы работы]</span></p>
+    </div>
+    <div>
+      <p><strong style="color:var(--text)">Страницы</strong></p>
+      <ul>
+        <li><a href="index.html">Главная</a></li>
+        <li><a href="zapis.html" aria-current="page">Запись на тренировку</a></li>
+      </ul>
+    </div>
+    <div>
+      <p><strong style="color:var(--text)">Карта</strong></p>
+      <ul><li><a href="https://2gis.ru/firm/70000001039045049" target="_blank" rel="noopener">Открыть на карте 2ГИС</a></li></ul>
+      <p style="font-size:13px">Данные: 2ГИС (© 2ГИС)</p>
+    </div>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>
