@@ -125,6 +125,14 @@ def list_tasks(status: str | None) -> list[dict]:
     return [_view(t) for t in rows]
 
 
+def counts() -> dict[str, int]:
+    """Сколько задач в каждом статусе: для счётчиков на вкладках «Макетов»."""
+    out = {k: 0 for k in STATUSES}
+    for r in fetch_all("SELECT status, count(*) AS n FROM mockup_tasks GROUP BY status"):
+        out[r["status"]] = r["n"]
+    return out
+
+
 def _load(task_id: int) -> dict:
     t = fetch_one("SELECT * FROM mockup_tasks WHERE id = %s", (task_id,))
     if not t:

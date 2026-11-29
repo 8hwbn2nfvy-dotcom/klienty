@@ -1,11 +1,11 @@
 <h1>Макеты</h1>
-<p class="muted">Задачи на сборку макетов. Задача появляется после «Сборка М» в карточке заведения: скопируй промт и вставь его в Claude Code. Статус и адрес готового макета меняешь здесь.</p>
+<p class="muted">Очередь задач на сборку макетов. Задача появляется после «Сборка М» в карточке заведения: скопируй промт и вставь его в Claude Code. Когда макет готов, поставь «Собран» (или «Ошибка»): задача уйдёт из очереди и останется во вкладке со своим статусом.</p>
 
 <div class="seg" id="task-filter" role="group" aria-label="Статус задачи">
-  <button type="button" data-st="" class="on" aria-pressed="true">Все</button>
-  <button type="button" data-st="queued" aria-pressed="false">В очереди</button>
-  <button type="button" data-st="built" aria-pressed="false">Собран</button>
-  <button type="button" data-st="error" aria-pressed="false">Ошибка</button>
+  <button type="button" data-st="queued" class="on" aria-pressed="true">В очереди <span class="cnt" data-cnt="queued"></span></button>
+  <button type="button" data-st="built" aria-pressed="false">Собран <span class="cnt" data-cnt="built"></span></button>
+  <button type="button" data-st="error" aria-pressed="false">Ошибка <span class="cnt" data-cnt="error"></span></button>
+  <button type="button" data-st="" aria-pressed="false">Все <span class="cnt" data-cnt=""></span></button>
 </div>
 
 <ul class="tasks" id="tasks">

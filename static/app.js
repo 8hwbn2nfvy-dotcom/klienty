@@ -394,7 +394,7 @@ function promptDialog(task, { note = "", warnings = [] } = {}) {
 /* ===== макеты: задачи «Сборка М» ===== */
 PAGES.makety = () => {
   let alive = true;
-  let status = "";
+  let status = "queued"; // по умолчанию открыта очередь
   let tasks = [];
   const fmt = (d) => new Date(d).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
 
@@ -427,12 +427,25 @@ PAGES.makety = () => {
       const r = await api("/api/mockups" + (status ? "?status=" + status : ""));
       if (!alive) return;
       tasks = r.tasks;
+      drawCounts(r.counts);
     } catch (e) { ul.innerHTML = ""; flash("Задачи не загрузились: " + e.message, "err", true); return; }
     ul.innerHTML = tasks.map(taskHtml).join("");
     const empty = $("#tasks-empty");
     empty.hidden = tasks.length > 0;
-    empty.textContent = status ? "Задач с таким статусом нет." : "Задач пока нет. Нажми «Сборка М» в карточке.";
+    empty.textContent = status === "queued" ? "Очередь пуста. Новая задача появится после «Сборка М» в карточке заведения."
+      : status ? "Задач с таким статусом нет." : "Задач пока нет. Нажми «Сборка М» в карточке.";
   }
+
+  // счётчики на вкладках: «В очереди 2», «Собран 5»…
+  function drawCounts(c) {
+    const all = Object.values(c || {}).reduce((a, b) => a + b, 0);
+    for (const el of $$("#task-filter [data-cnt]")) {
+      const n = el.dataset.cnt ? (c || {})[el.dataset.cnt] || 0 : all;
+      el.textContent = n ? String(n) : "";
+    }
+  }
+
+  const tabTitle = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
   const main = $("#main");
   const onClick = async (ev) => {
@@ -478,7 +491,13 @@ PAGES.makety = () => {
     try {
       const r = await api(`/api/mockups/${id}`, { method: "PUT", body: { status: st, mockup_url: url } });
       if (!r.changed) return fail("Ничего не изменилось: статус и адрес уже такие.");
-      flash(`Задача №${id}: «${r.task.status_title}».`);
+      if (status && r.task.status !== status) {
+        // задача больше не подходит к открытой вкладке — плавно уходит из окна
+        if (!REDUCED) { li.classList.add("fade-out"); await sleep(220); }
+        flash(`${status === "queued" ? `Задача №${id} ушла из очереди` : `Задача №${id}`}: «${r.task.status_title}». Она во вкладке «${tabTitle(r.task.status_title)}».`);
+      } else {
+        flash(`Задача №${id}: «${r.task.status_title}».`);
+      }
       load();
     } catch (e) { fail("Не сохранилось: " + e.message); }
   };

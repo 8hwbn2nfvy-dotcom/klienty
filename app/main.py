@@ -442,7 +442,7 @@ def create_mockup(place_id: int, request: Request):
 def list_mockups(request: Request, status: str | None = None):
     auth.require(request)
     ensure_db()
-    return {"tasks": mockups.list_tasks(status or None), "statuses": mockups.STATUSES}
+    return {"tasks": mockups.list_tasks(status or None), "statuses": mockups.STATUSES, "counts": mockups.counts()}
 
 
 @app.get("/api/mockups/{task_id}")

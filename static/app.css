@@ -521,3 +521,6 @@ span.tile.skel { display: block; cursor: default; animation: shimmer 1.3s linear
 .badge.task-queued { background: var(--warn-soft); color: var(--warn); }
 .badge.task-built { background: var(--ok-soft); color: var(--ok); }
 .badge.task-error { background: var(--err-soft); color: var(--err); }
+.task.fade-out { animation: page-out .22s ease-in both; }
+#task-filter .cnt { margin-left: 4px; font-size: 13px; opacity: .75; font-variant-numeric: tabular-nums; }
+#task-filter .cnt:empty { display: none; }

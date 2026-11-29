@@ -107,7 +107,8 @@ def test_mockup_tasks_flow(client, fake_server):
     assert r["changed"] is True and r["task"]["status"] == "built"
     assert client.put(f"/api/mockups/{tid}", json={"status": "built", "mockup_url": "https://maket.onrender.com"}).json()["changed"] is False
     assert [t["id"] for t in client.get("/api/mockups?status=built").json()["tasks"]] == [tid]
-    assert client.get("/api/mockups?status=queued").json()["tasks"] == []
+    q = client.get("/api/mockups?status=queued").json()
+    assert q["tasks"] == [] and q["counts"] == {"queued": 0, "built": 1, "error": 0}
     assert client.get("/api/mockups?status=bad").status_code == 400
 
     # после «собран» можно поставить новую задачу; вернуть первую в очередь — нельзя, пока вторая там
