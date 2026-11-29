@@ -1,0 +1,48 @@
+# Публикация макетов на GitHub Pages (бесплатно, без лимита на число макетов).
+# После каждого коммита в main, который меняет mockups/, ветка gh-pages собирается заново
+# из папки mockups/ (без ЗАМЕТКИ.md). Адрес макета:
+#   https://8hwbn2nfvy-dotcom.github.io/klienty/mockups/<код>/
+# Ветку gh-pages руками не править: она перезаписывается целиком при каждом запуске.
+name: Макеты на GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mockups/**"
+      - ".github/workflows/mockups-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mockups-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Собрать ветку gh-pages из mockups/
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          out="$(mktemp -d)"
+          mkdir -p "$out/mockups"
+          cp -R mockups/. "$out/mockups/"
+          # заметки для себя — не для клиента
+          find "$out/mockups" -name 'ЗАМЕТКИ.md' -delete
+          touch "$out/.nojekyll"
+          cd "$out"
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Макеты из main ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" gh-pages
+          echo "Опубликовано: $(ls mockups | wc -l) макетов"
