@@ -15,8 +15,9 @@ def test_menu_and_old_routes(client):
     login(client)
     html = client.get("/").text
     menu = re.search(r'<nav id="menu".*?</nav>', html, re.S).group(0)
-    assert re.findall(r">([^<>]+)</(?:a|button)>", menu) == ["Список", "Фильтры", "Макеты", "Настройки", "Выйти"]
-    assert 'href="/work"' in html and 'href="/history"' in html  # «В работе» и «История» — ссылками со «Списка»
+    assert re.findall(r">([^<>]+)</(?:a|button)>", menu) == ["Список", "Фильтры", "Макеты", "История", "Настройки"]
+    assert 'href="/work"' in html  # «В работе» — ссылкой со «Списка»
+    assert "data-logout" in client.get("/settings").text  # «Выйти» — только в «Настройках»
     for old in ("/niches", "/cities", "/amount", "/sources"):
         r = client.get(old, follow_redirects=False)
         assert r.status_code == 301 and r.headers["location"] == "/filters"
